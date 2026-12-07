@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>FAQ — POWERGYM</title>
+<meta name="description" content="Frequently asked questions about POWERGYM.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#07070c">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<header class="top"></header>
+<main>
+<h1 class="page-title">Frequently Asked Questions</h1>
+<p class="page-sub">Quick answers to common questions.</p>
+<div class="faq-item"><button class="faq-q">Is the first class free?<span class="pm">+</span></button>
+<div class="faq-a"><p>Yes! The first trial class is completely free. A trainer will get to know you, set your goals and make a plan.</p></div></div>
+<div class="faq-item"><button class="faq-q">What are the opening hours?<span class="pm">+</span></button>
+<div class="faq-a"><p>We are open 24/7, so you can train at any time of day or night.</p></div></div>
+<div class="faq-item"><button class="faq-q">Do you have programs for beginners?<span class="pm">+</span></button>
+<div class="faq-a"><p>Yes. Our trainers prepare special programs for people who are just starting out.</p></div></div>
+<div class="faq-item"><button class="faq-q">How do I sign up?<span class="pm">+</span></button>
+<div class="faq-a"><p>Book a class on the Schedule page or call +998 90 283-54-45.</p></div></div>
+</main>
+<footer class="foot">© 2026 POWERGYM · +998 90 283-54-45 · All rights reserved.</footer>
+<script src="shared.js"></script>
+<script>
+const PAGE_KEY = document.body.dataset.page;
+buildHeader(PAGE_KEY);
+if (typeof initFAQ === 'function') initFAQ();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

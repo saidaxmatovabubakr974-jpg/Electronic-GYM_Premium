@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Trainers — POWERGYM</title>
+<meta name="description" content="Meet our international coaches. Filter by country and chat with an AI coach.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#07070c">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<header class="top"></header>
+<main>
+<h1 class="page-title">Our Trainers</h1>
+<p class="page-sub">Coaches from around the world. Pick a country to see its coaches.</p>
+<div class="filters" id="filters"></div>
+<div class="grid" id="coachGrid"></div>
+<script>
+const COACHES = [
+ {name:'Dilshod',flag:'🇺🇿',country:"Uzbekistan",iso:'UZ',spec:'Strength & conditioning',tip:'Train 20 minutes daily. Consistency matters most.'},
+ {name:'Elif',flag:'🇹🇷',country:'Turkey',iso:'TR',spec:'Yoga & flexibility',tip:'Coordinate your breath with movement.'},
+ {name:'Kenji',flag:'🇯🇵',country:'Japan',iso:'JP',spec:'Interval & technique',tip:'Perfect form beats speed.'},
+ {name:'Lucas',flag:'🇧🇷',country:'Brazil',iso:'BR',spec:'Cardio & dance fitness',tip:'Put on music and feel the movement!'},
+ {name:'Min-jun',flag:'🇰🇷',country:'South Korea',iso:'KR',spec:'Functional & recovery',tip:'Rest is part of the training.'},
+ {name:'Omar',flag:'🇪🇬',country:'Egypt',iso:'EG',spec:'Weight loss & nutrition',tip:'Protein and water are the basics.'},
+ {name:'Sofia',flag:'🇪🇸',country:'Spain',iso:'ES',spec:'Pilates & posture',tip:'Control your core with your breath.'},
+ {name:'Jake',flag:'🇺🇸',country:'USA',iso:'US',spec:'Bodybuilding & muscle gain',tip:'Progressive overload: a little heavier each week.'},
+ {name:'Lena',flag:'🇩🇪',country:'Germany',iso:'DE',spec:'Healthy lifestyle & planning',tip:'Write a weekly plan and stick to it.'},
+ {name:'Arjun',flag:'🇮🇳',country:'India',iso:'IN',spec:'Yoga & meditation',tip:'Five minutes of meditation a day lowers stress.'},
+ {name:'Aida',flag:'🇰🇿',country:'Kazakhstan',iso:'KZ',spec:'Cardio & endurance',tip:'Keep your heart rate in the 120–150 zone.'}
+];
+const MOTIV = {
+ 'Dilshod':["Salom! Men Dilshod. Bugun kuchingizni sinab ko'ramiz. Siz buni uddalaysiz!","Har bir takror sizni maqsadga bir qadam yaqinlashtiradi. Davom eting!"],
+ 'Elif':["Salom! Men Elif. Nafasingizni chuqur oling, tanangizni his qiling.","Moslashuvchanlik kun sayin oshadi. Sabr qiling, siz ajoyib natijaga erishasiz!"],
+ 'Kenji':["Konnichiwa! Men Kenji. Texnika mukammal bo'lsa, natija o'zi keladi.","Har bir harakatni diqqat bilan bajaring. Siz juda yaxshi ketyapsiz!"],
+ 'Lucas':["Oi! Men Lucas. Musiqani qo'ying va harakatni his qiling!","Energiya sizda bor! Bugun o'zingizni hayratda qoldiring!"],
+ 'Min-jun':["Annyeong! Men Min-jun. Dam olish ham mashqning bir qismi.","Tanangizga g'amxo'rlik qiling. Kuchli bo'lish — bu sabr va izchillik!"],
+ 'Omar':["Ahlan! Men Omar. Bugun kichik bir qadam tashlang, ertaga katta natija bo'ladi.","Suv iching, oqsil yeng, va o'zingizga ishoning. Siz qila olasiz!"],
+ 'Sofia':["¡Hola! Men Sofia. Qorin mushaklaringizni nafas bilan boshqaring.","Nafis harakat — kuchli tanaga yo'l. Davom eting!"],
+ 'Jake':["Hey! Men Jake. Bugun og'irlikni biroz oshiramiz. Siz tayyormisiz?","Har hafta o'sish — bu g'alaba. Hech qachon taslim bo'lmang!"],
+ 'Lena':["Hallo! Men Lena. Reja tuzing va unga amal qiling.","Kichik izchillik katta o'zgarishlarga olib keladi. Siz buni uddalaysiz!"],
+ 'Arjun':["Namaste! Men Arjun. Besh daqiqa meditatsiya bugun kayfiyatingizni o'zgartiradi.","Xotirjamlik kuch beradi. Nafas oling va davom eting!"],
+ 'Aida':["Sälem! Men Aida. Yurak urishingizni nazorat qiling, va yuring!","Chidamlilik bitta kunda emas, har kuni quriladi. Siz zo'rsiz!"]
+};
+const motivIdx = {};
+function speakCoach(name){
+  const arr = MOTIV[name]; motivIdx[name] = ((motivIdx[name]||0)+1) % arr.length;
+  speakUzbek(arr[motivIdx[name]], 1);
+}
+const ALL='ALL';
+let current = ALL;
+const countries = [ALL, ...new Set(COACHES.map(c=>c.iso))];
+const labelOf = iso => iso===ALL ? 'All' : COACHES.find(c=>c.iso===iso).flag+' '+COACHES.find(c=>c.iso===iso).country;
+function renderFilters(){
+  const box=document.getElementById('filters'); box.innerHTML='';
+  countries.forEach(iso=>{
+    const b=document.createElement('button'); b.className='chip'+(iso===current?' on':'');
+    b.textContent=labelOf(iso); b.onclick=()=>{ current=iso; renderFilters(); renderGrid(); };
+    box.appendChild(b);
+  });
+}
+function renderGrid(){
+  const g=document.getElementById('coachGrid'); g.innerHTML='';
+  COACHES.filter(c=>current===ALL || c.iso===current).forEach((c,i)=>{
+    const d=document.createElement('div'); d.className='card'; d.style.setProperty('--i',i);
+    d.innerHTML=`<span class="tag">${c.flag} ${c.country}</span><h3>${c.name}</h3><p><b>${c.spec}</b></p><p style="margin:10px 0 18px">${c.tip}</p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn ghost" onclick="speakCoach('${c.name}')">🔊 Speak</button><a class="btn" href="abubakir.html#ai">Chat</a></div>`;
+    g.appendChild(d);
+  });
+}
+renderFilters(); renderGrid();
+</script>
+</main>
+<footer class="foot">© 2026 POWERGYM · +998 90 283-54-45 · All rights reserved.</footer>
+<script src="shared.js"></script>
+<script>
+const PAGE_KEY = document.body.dataset.page;
+buildHeader(PAGE_KEY);
+if (typeof initFAQ === 'function') initFAQ();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

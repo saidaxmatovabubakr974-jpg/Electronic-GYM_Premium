@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Schedule — POWERGYM</title>
+<meta name="description" content="Weekly class schedule at POWERGYM.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#07070c">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<header class="top"></header>
+<main>
+<h1 class="page-title">Weekly Schedule</h1>
+<p class="page-sub">Plan your classes. Book from the home page.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Day</th><th>Class</th><th>Trainer</th></tr></thead>
+<tbody>
+<tr><td>Monday</td><td>Strength training</td><td>Jasur Toshpo'latov</td></tr>
+<tr><td>Tuesday</td><td>Cardio &amp; HIIT</td><td>Sardor Ismoilov</td></tr>
+<tr><td>Wednesday</td><td>Yoga &amp; Mobility</td><td>Aziza Karimova</td></tr>
+<tr><td>Thursday</td><td>Fitboxing</td><td>Dilnoza Rahimova</td></tr>
+<tr><td>Friday</td><td>Functional training</td><td>Komil Ergashev</td></tr>
+<tr><td>Saturday</td><td>Bodybuilding</td><td>Otabek Nazarov</td></tr>
+<tr><td>Sunday</td><td>Pilates</td><td>Zarina Toshpo'latova</td></tr>
+</tbody></table></div>
+<p style="margin-top:22px"><a class="btn" href="abubakir.html#yozilish">Book a class</a></p>
+</main>
+<footer class="foot">© 2026 POWERGYM · +998 90 283-54-45 · All rights reserved.</footer>
+<script src="shared.js"></script>
+<script>
+const PAGE_KEY = document.body.dataset.page;
+buildHeader(PAGE_KEY);
+if (typeof initFAQ === 'function') initFAQ();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

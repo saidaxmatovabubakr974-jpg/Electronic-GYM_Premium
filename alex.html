@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Pricing — POWERGYM</title>
+<meta name="description" content="POWERGYM membership plans: Standard, Pro and VIP.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#07070c">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<header class="top"></header>
+<main>
+<h1 class="page-title">Membership Plans</h1>
+<p class="page-sub">The first trial class is free. Choose the plan that fits your goals.</p>
+<div class="grid">
+  <div class="card" style="--i:0"><span class="tag">Standard</span><h3>Gym access</h3>
+    <div class="price">200 000 <small>so'm / month</small></div>
+    <ul class="feat"><li>Full gym equipment access</li><li>24/7 opening hours</li><li>Free trial class</li></ul>
+    <a class="btn ghost" href="schedule.html">Book now</a></div>
+  <div class="card pop" style="--i:1"><span class="tag">Most popular</span><h3>Pro 🌟</h3>
+    <div class="price">350 000 <small>so'm / month</small></div>
+    <ul class="feat"><li>Everything in Standard</li><li>2 personal trainer sessions a week</li><li>Progress tracking</li></ul>
+    <a class="btn" href="schedule.html">Book now</a></div>
+  <div class="card" style="--i:2"><span class="tag">Premium</span><h3>VIP</h3>
+    <div class="price">550 000 <small>so'm / month</small></div>
+    <ul class="feat"><li>Unlimited classes</li><li>Nutrition plan</li><li>Spa access</li></ul>
+    <a class="btn ghost" href="contact.html">Contact us</a></div>
+</div>
+</main>
+<footer class="foot">© 2026 POWERGYM · +998 90 283-54-45 · All rights reserved.</footer>
+<script src="shared.js"></script>
+<script>
+const PAGE_KEY = document.body.dataset.page;
+buildHeader(PAGE_KEY);
+if (typeof initFAQ === 'function') initFAQ();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>

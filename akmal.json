@@ -1,0 +1,13 @@
+{
+  "name": "POWERGYM — 3D Trening Markazi",
+  "short_name": "POWERGYM",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#07070c",
+  "theme_color": "#07070c",
+  "lang": "uz",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

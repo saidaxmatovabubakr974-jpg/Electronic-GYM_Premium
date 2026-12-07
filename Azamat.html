@@ -1,0 +1,1360 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POWER GYM — 3D Trening Markazi</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#07070c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  :root{
+    --bg:#07070c; --accent:#d4ff00; --accent2:#ff3d00;
+    --card:rgba(255,255,255,.05); --border:rgba(255,255,255,.12);
+  }
+  html{scroll-behavior:smooth}
+  body{ background:var(--bg); color:#fff; font-family:'Segoe UI',Arial,sans-serif; overflow-x:hidden; }
+  canvas#bg3d{ position:fixed; inset:0; z-index:0; }
+
+  /* CURSOR GLOW */
+  .glow{ position:fixed; width:500px; height:500px; border-radius:50%; pointer-events:none; z-index:0;
+        background:radial-gradient(circle, rgba(212,255,0,.07), transparent 60%);
+        transform:translate(-50%,-50%); transition:.15s; }
+
+  /* PRELOADER */
+  #preloader{ position:fixed; inset:0; z-index:100; background:var(--bg); display:flex;
+        flex-direction:column; align-items:center; justify-content:center; gap:24px;
+        transition:opacity .6s, visibility .6s; }
+  #preloader.hide{ opacity:0; visibility:hidden; }
+  .loader-dumbbell{ font-size:4rem; animation:pulse 1s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{transform:scale(1) rotate(-10deg)} 50%{transform:scale(1.15) rotate(10deg)} }
+  .loader-bar{ width:240px; height:4px; background:rgba(255,255,255,.1); border-radius:4px; overflow:hidden; }
+  .loader-bar div{ height:100%; width:0; background:var(--accent); animation:load 1.6s forwards; }
+  @keyframes load{ to{width:100%} }
+  #preloader p{ color:#777; letter-spacing:4px; font-weight:700; font-size:.8rem; }
+
+  .wrap{ position:relative; z-index:1; }
+
+  nav{ position:fixed; top:0; left:0; right:0; z-index:10; display:flex; justify-content:space-between;
+       align-items:center; padding:16px 5vw; backdrop-filter:blur(14px);
+       background:rgba(7,7,12,.6); border-bottom:1px solid var(--border); transition:.3s; }
+  nav.scrolled{ padding:10px 5vw; background:rgba(7,7,12,.85); }
+  .logo{ font-weight:900; font-size:1.4rem; letter-spacing:2px; }
+  .logo span{ color:var(--accent); }
+  nav ul{ display:flex; gap:22px; list-style:none; flex-wrap:wrap; }
+  nav a{ color:#ccc; text-decoration:none; font-weight:600; font-size:.92rem; transition:.3s; position:relative; }
+  nav a:not(.btn):hover{ color:var(--accent); }
+  nav a:not(.btn)::after{ content:''; position:absolute; left:0; bottom:-6px; width:0; height:2px;
+        background:var(--accent); transition:.3s; }
+  nav a:not(.btn):hover::after{ width:100%; }
+
+  .btn{ background:var(--accent); color:#000; font-weight:800; padding:12px 26px; border:none;
+        border-radius:40px; cursor:pointer; font-size:1rem; transition:.25s; text-decoration:none;
+        display:inline-block; position:relative; overflow:hidden; }
+  .btn:hover{ transform:scale(1.06) translateY(-2px); box-shadow:0 10px 30px rgba(212,255,0,.4); }
+  .btn2{ background:transparent; color:var(--accent); border:1px solid var(--accent); }
+
+  /* KIRISH MODAL */
+  .modal-bg{ position:fixed; inset:0; z-index:50; background:rgba(0,0,0,.7); backdrop-filter:blur(6px);
+        display:none; align-items:center; justify-content:center; }
+  .modal-bg.open{ display:flex; animation:fadeIn .3s; }
+  @keyframes fadeIn{ from{opacity:0} to{opacity:1} }
+  .modal{ width:min(420px, 92vw); background:linear-gradient(160deg,#12121c,#0a0a12); border:1px solid var(--border);
+        border-radius:24px; padding:40px 34px; animation:pop .4s cubic-bezier(.2,.9,.3,1.3); }
+  @keyframes pop{ from{transform:scale(.8); opacity:0} to{transform:scale(1); opacity:1} }
+  .modal h2{ font-size:1.8rem; font-weight:900; margin-bottom:6px; }
+  .modal p{ color:#888; font-size:.9rem; margin-bottom:26px; }
+  .modal input{ width:100%; padding:14px 16px; border-radius:12px; border:1px solid var(--border);
+        background:rgba(255,255,255,.06); color:#fff; font-size:1rem; margin-bottom:14px; outline:none; transition:.3s; }
+  .modal input:focus{ border-color:var(--accent); box-shadow:0 0 15px rgba(212,255,0,.2); }
+  .modal .btn{ width:100%; margin-top:6px; }
+  .modal .close-x{ position:absolute; top:16px; right:20px; background:none; border:none; color:#666;
+        font-size:1.6rem; cursor:pointer; }
+  .modal .close-x:hover{ color:var(--accent); }
+  .modal{ position:relative; }
+  .modal-msg{ margin-top:14px; font-size:.9rem; text-align:center; min-height:20px; }
+  .user-chip{ display:none; align-items:center; gap:8px; background:rgba(212,255,0,.12);
+        border:1px solid var(--accent); color:var(--accent); padding:8px 18px; border-radius:30px;
+        font-weight:700; cursor:pointer; }
+  .user-chip.show{ display:flex; }
+
+  /* YUGURUVCHI MATN */
+  .marquee{ overflow:hidden; white-space:nowrap; border-top:1px solid var(--border);
+        border-bottom:1px solid var(--border); padding:14px 0; position:relative; z-index:1;
+        background:rgba(212,255,0,.05); }
+  .marquee div{ display:inline-block; animation:scroll 18s linear infinite; font-weight:900;
+        font-size:1.2rem; letter-spacing:2px; color:var(--accent); }
+  @keyframes scroll{ from{transform:translateX(100vw)} to{transform:translateX(-100%)} }
+
+  .hero{ min-height:100vh; display:flex; flex-direction:column; justify-content:center; align-items:center;
+         text-align:center; padding:100px 5vw 40px; }
+  .hero h1{ font-size:clamp(3rem,10vw,8.5rem); line-height:.95; font-weight:900; text-transform:uppercase;
+            letter-spacing:-2px; text-shadow:0 0 60px rgba(212,255,0,.25); }
+  .hero h1 .grad{ background:linear-gradient(90deg,var(--accent),#00ffa3,#ff3d00,var(--accent));
+            background-size:300% 100%; -webkit-background-clip:text; background-clip:text; color:transparent;
+            animation:gradMove 5s linear infinite; }
+  @keyframes gradMove{ to{background-position:300% 0} }
+  .hero h1 .float-word{ display:inline-block; animation:floatY 3s ease-in-out infinite; }
+  @keyframes floatY{ 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+  .hero p{ margin:26px 0 40px; color:#aaa; font-size:clamp(1rem,2vw,1.3rem); max-width:640px;
+        animation:fadeUp 1s .5s both; }
+  .hero .btn, .hero .phone-big{ animation:fadeUp 1s .8s both; }
+  @keyframes fadeUp{ from{opacity:0; transform:translateY(30px)} to{opacity:1; transform:none} }
+  .phone-big{ font-size:clamp(1.4rem,4vw,2.4rem); font-weight:900; color:var(--accent); letter-spacing:2px;
+              margin-top:34px; text-decoration:none; display:inline-block; transition:.3s; }
+  .phone-big:hover{ text-shadow:0 0 30px rgba(212,255,0,.7); transform:scale(1.04); }
+  .badge{ display:inline-block; border:1px solid var(--accent); color:var(--accent); padding:8px 20px;
+          border-radius:40px; font-weight:700; letter-spacing:3px; font-size:.8rem; margin-bottom:26px;
+          animation:fadeUp 1s .2s both, glowPulse 2s 1.5s infinite; }
+  @keyframes glowPulse{ 0%,100%{box-shadow:0 0 0 rgba(212,255,0,0)} 50%{box-shadow:0 0 25px rgba(212,255,0,.4)} }
+
+  section{ padding:100px 5vw; max-width:1300px; margin:0 auto; }
+  .sec-title{ font-size:clamp(2rem,5vw,3.6rem); font-weight:900; text-transform:uppercase; margin-bottom:14px; }
+  .sec-sub{ color:#999; margin-bottom:50px; max-width:620px; }
+
+  .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:24px; }
+  .card{ background:var(--card); border:1px solid var(--border); border-radius:20px; padding:30px 26px;
+         backdrop-filter:blur(10px); transition:transform .3s, box-shadow .3s, border-color .3s;
+         transform-style:preserve-3d; will-change:transform; position:relative; overflow:hidden; }
+  .card::before{ content:''; position:absolute; top:0; left:-100%; width:100%; height:100%;
+        background:linear-gradient(100deg, transparent, rgba(212,255,0,.06), transparent);
+        transition:.6s; }
+  .card:hover::before{ left:100%; }
+  .card:hover{ border-color:var(--accent); box-shadow:0 20px 60px rgba(212,255,0,.14); }
+  .card .icon{ font-size:2.6rem; margin-bottom:18px; }
+  .card h3{ font-size:1.3rem; margin-bottom:8px; }
+  .card p{ color:#999; font-size:.93rem; line-height:1.6; }
+  .price{ color:var(--accent); font-weight:900; font-size:1.5rem; margin-top:14px; }
+  .tag{ display:inline-block; font-size:.72rem; font-weight:800; padding:4px 12px; border-radius:20px;
+        margin-bottom:12px; letter-spacing:1px; }
+  .tag.m{ background:rgba(212,255,0,.15); color:var(--accent); }
+  .tag.f{ background:rgba(255,61,0,.18); color:#ff7a4d; }
+  .speak-btn{ margin-top:12px; width:100%; padding:10px; border-radius:30px; border:1px solid var(--accent);
+        background:transparent; color:var(--accent); font-weight:700; cursor:pointer; transition:.25s; }
+  .speak-btn:hover{ background:var(--accent); color:#000; }
+  .call-btn{ margin-top:8px; width:100%; padding:10px; border-radius:30px; border:1px solid var(--accent2);
+        background:transparent; color:#ff7a4d; font-weight:700; cursor:pointer; transition:.25s;
+        text-decoration:none; display:block; text-align:center; }
+  .call-btn:hover{ background:var(--accent2); color:#fff; box-shadow:0 0 20px rgba(255,61,0,.4); }
+  .avatar{ width:90px; height:90px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+        font-size:2.4rem; font-weight:900; margin-bottom:16px;
+        background:linear-gradient(135deg,#1a1a24,#2a2a38); border:2px solid var(--border); transition:.4s; }
+  .card:hover .avatar{ transform:scale(1.08) rotate(4deg); }
+  .avatar.f{ border-color:rgba(255,61,0,.5); color:#ff7a4d; }
+  .avatar.m{ border-color:rgba(212,255,0,.5); color:var(--accent); }
+
+  table{ width:100%; border-collapse:collapse; background:var(--card); border-radius:16px; overflow:hidden; }
+  th,td{ padding:14px 16px; text-align:left; border-bottom:1px solid var(--border); font-size:.95rem; }
+  th{ background:rgba(212,255,0,.1); color:var(--accent); font-weight:800; text-transform:uppercase; font-size:.8rem; letter-spacing:1px; }
+  tr{ transition:.25s; }
+  tr:hover td{ background:rgba(212,255,0,.05); transform:scale(1.01); }
+
+  .calc{ display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:18px; margin-bottom:22px; }
+  input,select{ width:100%; padding:14px; border-radius:12px; border:1px solid var(--border);
+        background:rgba(255,255,255,.06); color:#fff; font-size:1rem; outline:none; transition:.3s; }
+  input:focus,select:focus{ border-color:var(--accent); box-shadow:0 0 15px rgba(212,255,0,.15); }
+  select option{ background:#14141c; }
+  .calc-result{ font-size:1.6rem; font-weight:900; color:var(--accent); text-align:center; padding:20px; }
+
+  .stars{ color:var(--accent); font-size:1.1rem; letter-spacing:2px; margin-bottom:10px; }
+
+  .faq-item{ border:1px solid var(--border); border-radius:14px; margin-bottom:12px; overflow:hidden; background:var(--card); transition:.3s; }
+  .faq-item.open{ border-color:var(--accent); }
+  .faq-q{ width:100%; text-align:left; padding:20px 24px; background:none; border:none; color:#fff;
+        font-size:1.05rem; font-weight:700; cursor:pointer; display:flex; justify-content:space-between; }
+  .faq-q span{ color:var(--accent); transition:.3s; }
+  .faq-item.open .faq-q span{ transform:rotate(45deg); }
+  .faq-a{ max-height:0; overflow:hidden; transition:max-height .4s; color:#aaa; }
+  .faq-a p{ padding:0 24px 20px; }
+  .faq-item.open .faq-a{ max-height:220px; }
+
+  .stats{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:24px; text-align:center; }
+  .stat h2{ font-size:clamp(2.6rem,6vw,4.5rem); font-weight:900; color:var(--accent); }
+  .stat{ transition:.3s; }
+  .stat:hover{ transform:translateY(-6px); }
+
+  .video-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:26px; }
+  .video-box{ position:relative; border-radius:18px; overflow:hidden; border:1px solid var(--border);
+        aspect-ratio:16/9; background:#000; transition:.3s; }
+  .video-box:hover{ transform:scale(1.03); border-color:var(--accent); box-shadow:0 20px 60px rgba(212,255,0,.15); }
+  .video-box iframe{ width:100%; height:100%; border:0; }
+
+  .contact{ text-align:center; background:linear-gradient(135deg,rgba(212,255,0,.08),rgba(255,61,0,.08));
+            border:1px solid var(--border); border-radius:28px; padding:80px 6vw; transition:.3s; }
+  .contact:hover{ box-shadow:0 0 60px rgba(212,255,0,.1); }
+  .contact h2{ font-size:clamp(2rem,5vw,3.4rem); font-weight:900; margin-bottom:16px; }
+  .contact p{ color:#aaa; margin-bottom:34px; }
+
+  footer{ text-align:center; padding:40px 5vw; color:#666; border-top:1px solid var(--border);
+          position:relative; z-index:1; font-size:.9rem; }
+  footer a{ color:var(--accent); text-decoration:none; font-weight:700; }
+
+  .reveal{ opacity:0; transform:translateY(50px); transition:all .9s cubic-bezier(.2,.8,.2,1); }
+  .reveal.show{ opacity:1; transform:none; }
+
+  .phone-row{ display:flex; gap:8px; margin-bottom:14px; }
+  .phone-row select{ width:150px; flex-shrink:0; margin-bottom:0; }
+  .phone-row input{ flex:1; min-width:0; margin-bottom:0; }
+  .modal select{ width:100%; padding:14px 16px; border-radius:12px; border:1px solid var(--border);
+        background:rgba(255,255,255,.06); color:#fff; font-size:1rem; margin-bottom:14px; outline:none; }
+  .modal select option{ background:#14141c; }
+  .modal select:focus{ border-color:var(--accent); }
+  .lang-row{ display:flex; align-items:center; gap:8px; }
+
+  /* ===== V2: yaxshilangan dizayn va animatsiyalar ===== */
+  #progress{ position:fixed; top:0; left:0; height:3px; width:0; z-index:200;
+        background:linear-gradient(90deg,var(--accent),#00ffa3,var(--accent2)); box-shadow:0 0 12px var(--accent); }
+  .hero{ perspective:1200px; }
+  .hero h1{ transform-style:preserve-3d; transition:transform .2s ease-out; }
+  .hero .badge{ backdrop-filter:blur(6px); }
+  .btn{ isolation:isolate; }
+  .btn::after{ content:''; position:absolute; inset:0; background:radial-gradient(circle at var(--mx,50%) var(--my,50%), rgba(255,255,255,.55), transparent 60%);
+        opacity:0; transition:opacity .3s; z-index:-1; }
+  .btn:hover::after{ opacity:1; }
+  .btn{ transition:transform .25s, box-shadow .25s, background .25s; }
+  .card{ background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.02)); }
+  .card:hover .icon{ transform:translateY(-4px) scale(1.15) rotate(-6deg); }
+  .card .icon{ transition:transform .4s cubic-bezier(.2,.9,.3,1.4); display:inline-block; }
+  .grid .card.reveal{ transition-delay:calc(var(--i,0) * 80ms); }
+  .sec-title{ background:linear-gradient(90deg,#fff 40%,var(--accent)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .stat h2{ text-shadow:0 0 30px rgba(212,255,0,.35); }
+  .stat{ padding:26px 10px; border:1px solid var(--border); border-radius:20px; background:var(--card); }
+  .stat:hover{ border-color:var(--accent); box-shadow:0 14px 40px rgba(212,255,0,.12); }
+
+  /* 3D flip kartalar */
+  .flip{ perspective:1000px; min-height:260px; cursor:pointer; }
+  .flip-in{ position:relative; width:100%; height:100%; min-height:260px; transition:transform .8s cubic-bezier(.2,.8,.2,1); transform-style:preserve-3d; }
+  .flip:hover .flip-in, .flip.on .flip-in{ transform:rotateY(180deg); }
+  .flip-face{ position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden;
+        background:linear-gradient(160deg,#15151f,#0b0b12); border:1px solid var(--border); border-radius:20px;
+        padding:30px 26px; display:flex; flex-direction:column; justify-content:center; }
+  .flip-back{ transform:rotateY(180deg); background:linear-gradient(160deg,rgba(212,255,0,.18),rgba(255,61,0,.12)); }
+  .flip-face h3{ font-size:1.3rem; margin-bottom:10px; }
+  .flip-face p{ color:#ccc; font-size:.93rem; line-height:1.6; }
+
+  /* Gradient chegara animatsiyasi */
+  .glow-border{ position:relative; }
+  .glow-border::before{ content:''; position:absolute; inset:-1px; border-radius:inherit; padding:1px; pointer-events:none;
+        background:conic-gradient(from var(--ang,0deg),transparent 70%,var(--accent),transparent);
+        -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude;
+        animation:spin 4s linear infinite; }
+  @keyframes spin{ to{ --ang:360deg } }
+  @property --ang{ syntax:'<angle>'; initial-value:0deg; inherits:false; }
+
+  /* Shaxsiy panel */
+  .panel{ display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:24px; }
+  .ring-wrap{ position:relative; width:200px; height:200px; margin:10px auto 18px; }
+  .ring-wrap svg{ transform:rotate(-90deg); width:100%; height:100%; }
+  .ring-bg{ stroke:rgba(255,255,255,.08); }
+  .ring-fg{ stroke:var(--accent); stroke-linecap:round; transition:stroke-dashoffset .6s cubic-bezier(.2,.9,.3,1); filter:drop-shadow(0 0 8px rgba(212,255,0,.6)); }
+  .ring-txt{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:900; font-size:2rem; }
+  .ring-txt small{ font-size:.75rem; color:#999; letter-spacing:2px; font-weight:700; }
+  .water{ display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:12px; }
+  .glass{ aspect-ratio:3/4; border:2px solid var(--border); border-radius:12px 12px 22px 22px; cursor:pointer;
+        background:rgba(255,255,255,.03); position:relative; overflow:hidden; transition:transform .3s, border-color .3s; }
+  .glass:hover{ transform:translateY(-4px) rotateX(10deg); border-color:#4fd8ff; }
+  .glass::after{ content:''; position:absolute; left:0; right:0; bottom:0; height:0; background:linear-gradient(#4fd8ff,#1b6bff);
+        transition:height .6s cubic-bezier(.2,.9,.3,1); }
+  .glass.on{ border-color:#4fd8ff; }
+  .glass.on::after{ height:100%; }
+  .timer-display{ font-size:clamp(3rem,8vw,4.6rem); font-weight:900; text-align:center; font-variant-numeric:tabular-nums; color:var(--accent); text-shadow:0 0 30px rgba(212,255,0,.35); }
+  .timer-phase{ text-align:center; color:#aaa; letter-spacing:3px; font-weight:700; margin-bottom:14px; }
+  .row-btns{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:14px; }
+  .row-btns .btn{ padding:10px 20px; font-size:.95rem; }
+  .bmi-out{ text-align:center; font-size:1.4rem; font-weight:900; margin-top:14px; min-height:30px; }
+  .form-field{ width:100%; padding:14px; border-radius:12px; border:1px solid var(--border); background:rgba(255,255,255,.06);
+        color:#fff; font-size:1rem; margin-bottom:12px; outline:none; }
+  .form-field option{ background:#14141c; }
+  .booked{ margin-top:14px; color:var(--accent); font-weight:700; min-height:22px; text-align:center; }
+  .hint{ color:#777; font-size:.82rem; text-align:center; margin-top:10px; }
+
+  /* Mobil moslashuv */
+
+  /* ===== V3: AI yordamchi, yangiliklar, qo'shimcha 3D ===== */
+  .ai-btn{ background:linear-gradient(90deg,#7c4dff,#00e5ff); color:#fff; box-shadow:0 0 18px rgba(0,229,255,.35); }
+  .ai-btn:hover{ box-shadow:0 10px 30px rgba(0,229,255,.5); }
+  .chat-bg{ position:fixed; inset:0; z-index:70; background:rgba(0,0,0,.72); backdrop-filter:blur(8px);
+        display:none; align-items:center; justify-content:center; }
+  .chat-bg.open{ display:flex; animation:fadeIn .3s; }
+  .chat{ width:min(640px,94vw); height:min(640px,86vh); background:linear-gradient(160deg,#12121c,#0a0a12);
+        border:1px solid var(--border); border-radius:24px; display:flex; flex-direction:column; overflow:hidden;
+        animation:pop .4s cubic-bezier(.2,.9,.3,1.3); box-shadow:0 30px 80px rgba(0,229,255,.12); }
+  .chat-head{ padding:16px 20px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .chat-head h3{ font-size:1.15rem; }
+  .chat-head small{ color:#888; display:block; font-weight:600; }
+  .chat-x{ background:none; border:none; color:#888; font-size:1.6rem; cursor:pointer; }
+  .chat-x:hover{ color:var(--accent); }
+  .coach-chips{ display:flex; gap:8px; overflow-x:auto; padding:12px 16px; border-bottom:1px solid var(--border); }
+  .coach-chip{ flex:0 0 auto; padding:8px 14px; border-radius:30px; border:1px solid var(--border); background:rgba(255,255,255,.05);
+        color:#ddd; cursor:pointer; font-size:.85rem; font-weight:700; white-space:nowrap; transition:.25s; }
+  .coach-chip.on{ border-color:#00e5ff; color:#00e5ff; background:rgba(0,229,255,.1); box-shadow:0 0 14px rgba(0,229,255,.25); }
+  .chat-msgs{ flex:1; overflow-y:auto; padding:18px; display:flex; flex-direction:column; gap:12px; }
+  .msg{ max-width:82%; padding:12px 16px; border-radius:18px; line-height:1.5; font-size:.95rem; animation:fadeUp .4s both; white-space:pre-line; }
+  .msg.bot{ align-self:flex-start; background:rgba(0,229,255,.08); border:1px solid rgba(0,229,255,.2); border-bottom-left-radius:6px; }
+  .msg.me{ align-self:flex-end; background:var(--accent); color:#000; font-weight:600; border-bottom-right-radius:6px; }
+  .typing{ align-self:flex-start; display:flex; gap:5px; padding:14px 16px; }
+  .typing span{ width:7px; height:7px; border-radius:50%; background:#00e5ff; animation:dot 1s infinite; }
+  .typing span:nth-child(2){ animation-delay:.2s; } .typing span:nth-child(3){ animation-delay:.4s; }
+  @keyframes dot{ 0%,80%,100%{opacity:.2; transform:translateY(0)} 40%{opacity:1; transform:translateY(-5px)} }
+  .chat-quick{ display:flex; gap:8px; flex-wrap:wrap; padding:0 18px 10px; }
+  .chat-quick button{ padding:7px 12px; border-radius:20px; border:1px solid var(--border); background:transparent; color:#bbb; cursor:pointer; font-size:.8rem; }
+  .chat-quick button:hover{ border-color:var(--accent); color:var(--accent); }
+  .chat-input{ display:flex; gap:10px; padding:14px 16px; border-top:1px solid var(--border); }
+  .chat-input input{ flex:1; padding:13px 16px; border-radius:30px; border:1px solid var(--border); background:rgba(255,255,255,.06); color:#fff; outline:none; font-size:.95rem; }
+  .chat-input input:focus{ border-color:#00e5ff; }
+  .chat-input .btn{ padding:12px 20px; }
+
+  /* Yangiliklar */
+  .news-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:22px; }
+  .news-card{ position:relative; }
+  .news-date{ color:#777; font-size:.8rem; font-weight:700; letter-spacing:1px; margin-bottom:8px; }
+  .new-badge{ position:absolute; top:16px; right:16px; background:var(--accent2); color:#fff; font-size:.7rem; font-weight:900;
+        padding:4px 10px; border-radius:20px; letter-spacing:1px; animation:glowPulse 2s infinite; }
+  .video-box iframe{ position:relative; z-index:1; }
+  .kb-label{ position:fixed; pointer-events:none; }
+
+  @media(max-width:640px){ .msg{ max-width:94%; } .chat{ height:86vh; } }
+
+
+  /* ===== V4: local coaches, animations, English default ===== */
+  @keyframes fxUp{ from{opacity:0; transform:translateY(30px) scale(.96)} to{opacity:1; transform:none} }
+  @keyframes fxSlide{ from{opacity:0; transform:translateX(-20px)} to{opacity:1; transform:none} }
+  @keyframes fxPop{ 0%{transform:scale(.6); opacity:0} 70%{transform:scale(1.08)} 100%{transform:scale(1); opacity:1} }
+  .fx-card{ animation:fxUp .6s cubic-bezier(.2,.9,.3,1) both; animation-delay:calc(var(--i,0) * 90ms); }
+  .local-coach{ position:relative; overflow:hidden; }
+  .local-coach .flag-big{ font-size:3rem; display:block; margin-bottom:8px; animation:fxPop .7s both; }
+  .local-coach .meta{ color:#00e5ff; font-size:.85rem; font-weight:700; margin:6px 0 10px; }
+  .local-coach .btn{ width:100%; padding:11px; font-size:.9rem; }
+  .coach-note{ text-align:center; color:#aaa; margin-bottom:22px; animation:fxSlide .6s both; }
+  .welcome{ position:fixed; top:90px; left:50%; transform:translateX(-50%); z-index:120; padding:14px 26px;
+        border-radius:40px; background:linear-gradient(90deg,var(--accent),#00e5ff); color:#000; font-weight:900;
+        box-shadow:0 14px 40px rgba(0,229,255,.35); animation:fxPop .6s both, fadeOutWelcome .6s 3.2s forwards; }
+  @keyframes fadeOutWelcome{ to{ opacity:0; transform:translate(-50%,-20px); } }
+  .sec-title{ animation:fxSlide .7s both; }
+
+  @media(max-width:640px){ .phone-row{flex-direction:column} .phone-row select{width:100%} .ring-wrap{width:170px;height:170px} }
+  @media (prefers-reduced-motion: reduce){ *{ animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+
+  @media(max-width:640px){ nav ul{display:none} table{font-size:.8rem} th,td{padding:10px 8px} }
+
+  /* V6: yuqori menyu — barcha sahifalar, scroll bilan qotirilgan */
+  nav ul{ overflow-x:auto; white-space:nowrap; scrollbar-width:none; }
+  nav ul::-webkit-scrollbar{ display:none; }
+  nav{ backdrop-filter:blur(10px); }
+  nav ul li a[href$='.html']{ color:var(--cyan); }
+
+  /* V7: sahifalar paneli tepada; asosiy menyu uning ostida, Kirish tugmasi yopilmaydi */
+  #pagebar{ position:fixed; top:0; left:0; right:0; z-index:11; display:flex; gap:6px; justify-content:center; overflow-x:auto; white-space:nowrap; padding:7px 10px; background:rgba(7,7,12,.94); border-bottom:1px solid rgba(0,229,255,.25); scrollbar-width:none; }
+  #pagebar::-webkit-scrollbar{ display:none; }
+  #pagebar a{ flex:0 0 auto; padding:5px 12px; border-radius:18px; border:1px solid rgba(0,229,255,.35); color:var(--cyan); font-weight:700; font-size:.82rem; }
+  #pagebar a:hover{ background:var(--cyan); color:#000; }
+  nav#nav{ top:38px !important; }
+</style>
+</head>
+<body>
+<div id="pagebar">
+  <a href="trainers.html">Trainers</a><a href="pricing.html">Pricing</a><a href="schedule.html">Schedule</a><a href="videos.html">Videos</a><a href="faq.html">FAQ</a><a href="contact.html">Contact</a>
+</div>
+
+<div id="progress"></div>
+<div id="preloader">
+  <div class="loader-dumbbell">🏋️</div>
+  <div class="loader-bar"><div></div></div>
+  <p>POWERGYM YUKLANMOQDA...</p>
+</div>
+
+<div class="glow" id="glow"></div>
+<canvas id="bg3d"></canvas>
+
+<div class="wrap">
+<nav id="nav">
+  <div class="logo">POWER<span>GYM</span></div>
+  <ul>
+    <li><a href="#dasturlar">Dasturlar</a></li>
+    <li><a href="#trenerlar">Trenerlar</a></li>
+    <li><a href="#videolar">Videolar</a></li>
+    <li><a href="#jadval">Jadval</a></li>
+    <li><a href="#kalkulyator">Kalkulyator</a></li>
+    <li><a href="#narxlash">Tariflar</a></li>
+    <li><a href="#panel">Shaxsiy Panel</a></li>
+    <li><a href="#yozilish">Yozilish</a></li>
+  </ul>
+  <div style="display:flex; gap:12px; align-items:center">
+    <div class="user-chip" id="userChip" onclick="logout()"></div>
+    <button class="btn ai-btn" onclick="openAI()">🤖 Sun'iy yordamchim</button>
+    <button class="btn" id="loginBtn" onclick="openModal()">Kirish</button>
+  </div>
+</nav>
+
+<!-- KIRISH MODAL -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <button class="close-x" onclick="closeModal()">✕</button>
+    <h2>Hisobga Kirish</h2>
+    <p>POWERGYM hisobingizga kiring yoki yangi oching</p>
+    <select id="langSelect" aria-label="Til"></select>
+    <input type="text" id="loginName" placeholder="Ismingiz">
+    <div class="phone-row">
+      <select id="countrySelect" aria-label="Davlat kodi"></select>
+      <input type="tel" id="loginPhone" placeholder="901234567">
+    </div>
+    <input type="password" id="loginPass" placeholder="Parol">
+    <button class="btn" onclick="doLogin()">Kirish</button>
+    <div class="modal-msg" id="modalMsg"></div>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="badge">3D HAYOT USULIDA MASHQ</div>
+  <h1>Mashqingni<br><span class="grad float-word">Hayot Usulida</span><br>Ta'lim Beramiz</h1>
+  <p>10 ta professional trener sizga har bir mashqda shaxsan yordam beradi. Zamonaviy 3D texnologiyalar bilan jasur bo'ling!</p>
+  <a class="btn" href="#dasturlar">Dasturlarni Ko'rish</a>
+  <a class="phone-big" href="tel:+998902835445">📞 +998 90 283-54-45</a>
+</header>
+
+<div class="marquee"><div>🔥 BIRINCHI DARS BEPUL &nbsp;✦&nbsp; 10 TA PROFESSIONAL TRENER &nbsp;✦&nbsp; 24/7 OCHIQ &nbsp;✦&nbsp; 📞 +998 90 283-54-45 &nbsp;✦&nbsp; 98% MUVAFFAQIYAT &nbsp;✦&nbsp; 🔥 BIRINCHI DARS BEPUL &nbsp;✦&nbsp; 10 TA PROFESSIONAL TRENER &nbsp;✦&nbsp; 24/7 OCHIQ &nbsp;✦&nbsp; 📞 +998 90 283-54-45 &nbsp;✦&nbsp; 98% MUVAFFAQIYAT &nbsp;✦&nbsp;</div></div>
+
+<section id="yangiliklar" class="reveal">
+  <h2 class="sec-title">Yangiliklar</h2>
+  <p class="sec-sub">Yangi videolar, dasturlar va chegirmalar — doimiy yangilanib boradi.</p>
+  <div class="news-grid" id="newsGrid"></div>
+</section>
+
+<section id="dasturlar" class="reveal">
+  <h2 class="sec-title">Bizning Dasturlar</h2>
+  <p class="sec-sub">Har bir karta «Gapirish» tugmasiga ega — bosib, mashq bo'yicha o'zbekcha maslahat oling!</p>
+  <div class="grid" id="programGrid"></div>
+</section>
+
+<section id="trenerlar" class="reveal">
+  <h2 class="sec-title">Bizning Trenerlar</h2>
+  <p class="sec-sub">5 nafar ayol va 5 nafar erkak trener. Gapirish tugmasi — motivatsiya, qo'ng'iroq tugmasi — bepul maslahat!</p>
+  <div class="grid" id="trainerGrid"></div>
+</section>
+
+<section id="videolar" class="reveal">
+  <h2 class="sec-title">Mashq Videolari</h2>
+  <p class="sec-sub">Uyda ham professional darajada mashq qiling — bepul video darslar.</p>
+  <div class="video-grid" id="videoGrid">
+    <div class="video-box"><iframe src="https://www.youtube.com/embed/IvmaekQfKiw" title="15 daqiqa kardio" allowfullscreen loading="lazy"></iframe></div>
+    <div class="video-box"><iframe src="https://www.youtube.com/embed/v8CDptlpeys" title="Kardio aerobika" allowfullscreen loading="lazy"></iframe></div>
+    <div class="video-box"><iframe src="https://www.youtube.com/embed/MyCBKQtgYoA" title="Yangi boshlanuvchilar uchun" allowfullscreen loading="lazy"></iframe></div>
+    <div class="video-box"><iframe src="https://www.youtube.com/embed/Dl8N_8UtWUU" title="Press mashqi" allowfullscreen loading="lazy"></iframe></div>
+  </div>
+</section>
+
+<section id="jadval" class="reveal">
+  <h2 class="sec-title">Haftalik Jadval</h2>
+  <p class="sec-sub">Darslaringizni rejalashtiring.</p>
+  <table>
+    <tr><th>Kun</th><th>Vaqt</th><th>Mashg'ulot</th><th>Trener</th></tr>
+    <tr><td>Dushanba</td><td>08:00 – 09:00</td><td>Kuch tayyorgarligi</td><td>Jasur Toshpo'latov</td></tr>
+    <tr><td>Seshanba</td><td>18:00 – 19:00</td><td>Kardio & HIIT</td><td>Sardor Ismoilov</td></tr>
+    <tr><td>Chorshanba</td><td>08:00 – 09:00</td><td>Yoga & Mobil</td><td>Aziza Karimova</td></tr>
+    <tr><td>Payshanba</td><td>18:00 – 19:00</td><td>Fitboks</td><td>Dilnoza Rahimova</td></tr>
+    <tr><td>Juma</td><td>08:00 – 09:00</td><td>Funksional mashq</td><td>Komil Ergashev</td></tr>
+    <tr><td>Shanba</td><td>10:00 – 11:30</td><td>Bodibilding</td><td>Otabek Nazarov</td></tr>
+    <tr><td>Yakshanba</td><td>10:00 – 11:00</td><td>Pilates</td><td>Zarina Toshpo'latova</td></tr>
+  </table>
+</section>
+
+<section id="kalkulyator" class="reveal">
+  <h2 class="sec-title">Kaloriya Kalkulyatori</h2>
+  <p class="sec-sub">Kunlik kaloriya ehtiyojingizni hisoblang va maqsadga erishing.</p>
+  <div class="card">
+    <div class="calc">
+      <input type="number" id="age" placeholder="Yosh (masalan, 25)">
+      <select id="gender"><option value="m">Erkak</option><option value="f">Ayol</option></select>
+      <input type="number" id="weight" placeholder="Vazn (kg)">
+      <input type="number" id="height" placeholder="Bo'y (sm)">
+      <select id="activity">
+        <option value="1.2">Kam harakatli</option>
+        <option value="1.375">Yengil mashq (1-3 kun/hafta)</option>
+        <option value="1.55" selected>O'rtacha (3-5 kun/hafta)</option>
+        <option value="1.725">Juda faol (6-7 kun/hafta)</option>
+      </select>
+    </div>
+    <button class="btn" style="width:100%" onclick="calcCal()">Hisoblash</button>
+    <div class="calc-result" id="calcOut"></div>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2 class="sec-title">Mijozlar Fikri</h2>
+  <div class="grid">
+    <div class="card tilt"><div class="stars">★★★★★</div><p>«3 oyda 12 kg tashladim! Jasur ustoz har bir mashqda yoningda turadi. Eng yaxshi zal!»</p><h3 style="margin-top:14px">— Anvar, 32 yosh</h3></div>
+    <div class="card tilt"><div class="stars">★★★★★</div><p>«Aziza opaning yoga darslari menga umidimni qaytardi. Endi har kuni energiyaman!»</p><h3 style="margin-top:14px">— Madina, 27 yosh</h3></div>
+    <div class="card tilt"><div class="stars">★★★★★</div><p>«24/7 ochiq, jihozlar zamonaviy, trenerlar professional. Narxi ham juda qulay!»</p><h3 style="margin-top:14px">— Bekzod, 40 yosh</h3></div>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2 class="sec-title">Ko'p So'raladigan Savollar</h2>
+  <div id="faq">
+    <div class="faq-item"><button class="faq-q">Birinchi dars bepulmi?<span>+</span></button><div class="faq-a"><p>Ha! Birinchi sinov darsi mutlaqo bepul. Trener siz bilan tanishadi, maqsadingizni aniqlaydi va dastur tuzadi.</p></div></div>
+    <div class="faq-item"><button class="faq-q">Zal qaysi vaqtlarda ochiq?<span>+</span></button><div class="faq-a"><p>24/7 ochiqmiz — kechayu kunduz istalgan vaqtda mashq qilishingiz mumkin.</p></div></div>
+    <div class="faq-item"><button class="faq-q">Yangi boshlanuvchilar uchun dastur bormi?<span>+</span></button><div class="faq-a"><p>Albatta! Malika va Nilufar ustozlarimiz yangi boshlanuvchilar uchun maxsus dasturlar ishlab chiqadi.</p></div></div>
+    <div class="faq-item"><button class="faq-q">Qanday qilib yozilaman?<span>+</span></button><div class="faq-a"><p>+998 90 283-54-45 raqamiga qo'ng'iroq qiling yoki saytdagi «Boshlash» tugmasini bosing.</p></div></div>
+  </div>
+</section>
+
+<section class="reveal">
+  <h2 class="sec-title">Natijalar</h2>
+  <div class="stats">
+    <div class="stat"><h2>1 200+</h2><p>Mamnun mijozlar</p></div>
+    <div class="stat"><h2>10</h2><p>Professional trener</p></div>
+    <div class="stat"><h2>98%</h2><p>Muvaffaqiyat darajasi</p></div>
+    <div class="stat"><h2>24/7</h2><p>Ish vaqti</p></div>
+  </div>
+</section>
+
+<section id="narxlash" class="reveal">
+  <h2 class="sec-title">Tariflar</h2>
+  <p class="sec-sub">O'zingizga mos rejalashtirilgan obunani tanlang.</p>
+  <div class="grid">
+    <div class="card tilt"><h3>Standart</h3><p>Barcha zal uskunalaridan foydalanish.</p><div class="price">200 000 so'm/oy</div></div>
+    <div class="card tilt" style="border-color:var(--accent)"><h3>Pro 🌟</h3><p>Zal + 2 ta shaxsiy trener darsi haftasiga.</p><div class="price">350 000 so'm/oy</div></div>
+    <div class="card tilt"><h3>VIP</h3><p>Cheksiz darslar + ovqatlanish rejasi + spa.</p><div class="price">550 000 so'm/oy</div></div>
+  </div>
+</section>
+
+<section id="local-coaches" class="reveal">
+  <h2 class="sec-title" id="localTitle">Coaches for You</h2>
+  <p class="coach-note" id="localNote">Log in and choose your country to see coaches from there.</p>
+  <div class="grid" id="localGrid"></div>
+</section>
+
+<section id="panel" class="reveal">
+  <h2 class="sec-title">Shaxsiy Panel</h2>
+  <p class="sec-sub">Vazningizni, suvni va mashq vaqtini bir joyda kuzating.</p>
+  <div class="panel">
+    <div class="card glow-border">
+      <h3>📏 BMI Kalkulyatori</h3>
+      <div class="calc" style="margin-top:16px">
+        <input type="number" id="bmiW" placeholder="Vazn (kg)">
+        <input type="number" id="bmiH" placeholder="Bo'y (sm)">
+      </div>
+      <button class="btn" style="width:100%" onclick="calcBMI()">Hisoblash</button>
+      <div class="bmi-out" id="bmiOut"></div>
+    </div>
+    <div class="card glow-border">
+      <h3>💧 Suv Trekeri</h3>
+      <p>Kuniga 8 stakan suv iching. Stakanni bosing.</p>
+      <div class="ring-wrap">
+        <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="10"/>
+          <circle class="ring-fg" id="waterRing" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+        <div class="ring-txt"><span id="waterCount">0</span><small>/ 8 STAKAN</small></div>
+      </div>
+      <div class="water" id="waterGrid"></div>
+    </div>
+    <div class="card glow-border">
+      <h3>⏱️ Interval Taymer</h3>
+      <p>Ish 30 soniya, dam 15 soniya, 6 ta davra.</p>
+      <div class="ring-wrap">
+        <svg viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52" fill="none" stroke-width="10"/>
+          <circle class="ring-fg" id="timerRing" cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-dasharray="326.7" stroke-dashoffset="0"/></svg>
+        <div class="ring-txt"><span id="timerNum">30</span><small id="timerRound">DAVRA 0/6</small></div>
+      </div>
+      <div class="timer-phase" id="timerPhase">TAYYOR</div>
+      <div class="row-btns">
+        <button class="btn" id="timerStart" onclick="toggleTimer()">Boshlash</button>
+        <button class="btn btn2" onclick="resetTimer()">Qayta</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="yozilish" class="reveal">
+  <h2 class="sec-title">Mashqqa Yozilish</h2>
+  <p class="sec-sub">Dastur va trenerni tanlang, sanani belgilang — biz siz bilan bog'lanamiz.</p>
+  <div class="card glow-border" style="max-width:640px;margin:0 auto">
+    <select class="form-field" id="bkProgram"></select>
+    <select class="form-field" id="bkTrainer"></select>
+    <input class="form-field" type="date" id="bkDate">
+    <button class="btn" style="width:100%" onclick="bookSession()">Yozilish</button>
+    <div class="booked" id="bkMsg"></div>
+    <p class="hint">Birinchi dars bepul. Bron ma'lumotlari faqat sizning brauzeringizda saqlanadi.</p>
+  </div>
+</section>
+
+<section id="aloqa" class="reveal">
+  <div class="contact">
+    <h2>Bugun Boshlaylik!</h2>
+    <p>Birinchi dars — bepul. Qo'ng'iroq qiling, trenerimiz siz bilan bog'lanadi.</p>
+    <a class="btn" href="tel:+998902835445" style="font-size:1.3rem">📞 +998 90 283-54-45</a>
+  </div>
+</section>
+</div>
+
+<div class="chat-bg" id="chatBg" onclick="if(event.target.id==='chatBg')closeAI()">
+  <div class="chat">
+    <div class="chat-head">
+      <div><h3 id="chatTitle">Sun'iy yordamchim</h3><small id="chatSub">Davlat tanlang va savol bering</small></div>
+      <button class="chat-x" onclick="closeAI()">✕</button>
+    </div>
+    <div class="coach-chips" id="coachChips"></div>
+    <div class="chat-msgs" id="chatMsgs"></div>
+    <div class="chat-quick" id="chatQuick"></div>
+    <div class="chat-input">
+      <input id="chatIn" placeholder="Savolingizni yozing..." onkeydown="if(event.key==='Enter')sendAI()">
+      <button class="btn" onclick="sendAI()">➤</button>
+    </div>
+  </div>
+</div>
+
+<footer>© 2026 POWERGYM · Tel: <a href="tel:+998902835445">+998 90 283-54-45</a> · Barcha huquqlar himoyalangan.<nav style="text-align:center;padding:18px;display:flex;gap:14px;flex-wrap:wrap;justify-content:center"><a href="trainers.html">Trainers</a><a href="pricing.html">Pricing</a><a href="schedule.html">Schedule</a><a href="videos.html">Videos</a><a href="faq.html">FAQ</a><a href="contact.html">Contact</a></nav>
+</footer>
+
+<script>
+// ---------- PRELOADER ----------
+window.addEventListener('load', ()=>{
+  setTimeout(()=> document.getElementById('preloader').classList.add('hide'), 1500);
+});
+
+// ---------- CURSOR GLOW ----------
+const glow = document.getElementById('glow');
+addEventListener('mousemove', e=>{ glow.style.left = e.clientX+'px'; glow.style.top = e.clientY+'px'; });
+
+// ---------- NAV SCROLL ----------
+addEventListener('scroll', ()=>{
+  document.getElementById('nav').classList.toggle('scrolled', scrollY > 60);
+});
+
+// ---------- KIRISH (LOGIN) ----------
+function openModal(){ document.getElementById('modalBg').classList.add('open'); }
+function closeModal(){ document.getElementById('modalBg').classList.remove('open'); }
+document.getElementById('modalBg').addEventListener('click', e=>{
+  if(e.target.id==='modalBg') closeModal();
+});
+function doLogin(){
+  const name=document.getElementById('loginName').value.trim();
+  const phone=getFullPhone();
+  const pass=document.getElementById('loginPass').value;
+  const msg=document.getElementById('modalMsg');
+  if(!name||!phone||!pass){ msg.textContent="Iltimos, barcha maydonlarni to'ldiring (telefon kamida 6 raqam)!"; msg.style.color="#ff7a4d"; return; }
+  if(pass.length<4){ msg.textContent="Parol kamida 4 ta belgidan iborat bo'lsin!"; msg.style.color="#ff7a4d"; return; }
+  const lang=langSelect.value;
+  localStorage.setItem('powergym_lang', lang);
+  const user={name, phone, lang};
+  localStorage.setItem('powergym_user', JSON.stringify(user));
+  applyUser(user); closeModal();
+  speakUzbek(`Xush kelibsiz, ${name}! POWERGYM sahifasida ro'yxatdan o'tdingiz. Bugun ajoyib kuningiz!`, 1.1);
+}
+function applyUser(u){
+  document.getElementById('loginBtn').style.display='none';
+  const chip=document.getElementById('userChip');
+  chip.classList.add('show');
+  chip.textContent='👤 '+u.name;
+}
+function logout(){
+  localStorage.removeItem('powergym_user');
+  document.getElementById('userChip').classList.remove('show');
+  document.getElementById('loginBtn').style.display='inline-block';
+}
+const savedUser = localStorage.getItem('powergym_user');
+if(savedUser) applyUser(JSON.parse(savedUser));
+
+const COUNTRIES=[["O'zbekiston","UZ","998"],["Qozog'iston","KZ","7"],["Rossiya","RU","7"],["Qirg'iziston","KG","996"],["Tojikiston","TJ","992"],["Turkmaniston","TM","993"],["Ozarbayjon","AZ","994"],["Armaniston","AM","374"],["Gruziya","GE","995"],["Turkiya","TR","90"],["Eron","IR","98"],["Afg'oniston","AF","93"],["Pokiston","PK","92"],["Hindiston","IN","91"],["Bangladesh","BD","880"],["Shri-Lanka","LK","94"],["Nepal","NP","977"],["Xitoy","CN","86"],["Yaponiya","JP","81"],["Janubiy Koreya","KR","82"],["Shimoliy Koreya","KP","850"],["Mongoliya","MN","976"],["Vyetnam","VN","84"],["Tailand","TH","66"],["Malayziya","MY","60"],["Singapur","SG","65"],["Indoneziya","ID","62"],["Filippin","PH","63"],["Myanma","MM","95"],["Kambodja","KH","855"],["Laos","LA","856"],["Tayvan","TW","886"],["Gonkong","HK","852"],["Isroil","IL","972"],["Saudiya Arabistoni","SA","966"],["BAA","AE","971"],["Qatar","QA","974"],["Quvayt","KW","965"],["Bahrayn","BH","973"],["Ummon","OM","968"],["Yaman","YE","967"],["Iordaniya","JO","962"],["Livan","LB","961"],["Suriya","SY","963"],["Iroq","IQ","964"],["Misr","EG","20"],["Liviya","LY","218"],["Tunis","TN","216"],["Jazoir","DZ","213"],["Marokash","MA","212"],["Sudan","SD","249"],["Efiopiya","ET","251"],["Keniya","KE","254"],["Tanzaniya","TZ","255"],["Uganda","UG","256"],["Nigeriya","NG","234"],["Gana","GH","233"],["Senegal","SN","221"],["Kot-d'Ivuar","CI","225"],["Kamerun","CM","237"],["Janubiy Afrika","ZA","27"],["Angola","AO","244"],["Mozambik","MZ","258"],["Zimbabve","ZW","263"],["Zambiya","ZM","260"],["Ruanda","RW","250"],["Somali","SO","252"],["Buyuk Britaniya","GB","44"],["Irlandiya","IE","353"],["Fransiya","FR","33"],["Germaniya","DE","49"],["Italiya","IT","39"],["Ispaniya","ES","34"],["Portugaliya","PT","351"],["Niderlandiya","NL","31"],["Belgiya","BE","32"],["Shveytsariya","CH","41"],["Avstriya","AT","43"],["Polsha","PL","48"],["Ukraina","UA","380"],["Belarus","BY","375"],["Moldova","MD","373"],["Ruminiya","RO","40"],["Bolgariya","BG","359"],["Gretsiya","GR","30"],["Serbiya","RS","381"],["Xorvatiya","HR","385"],["Vengriya","HU","36"],["Chexiya","CZ","420"],["Slovakiya","SK","421"],["Shvetsiya","SE","46"],["Norvegiya","NO","47"],["Daniya","DK","45"],["Finlandiya","FI","358"],["Islandiya","IS","354"],["Estoniya","EE","372"],["Latviya","LV","371"],["Litva","LT","370"],["AQSh","US","1"],["Kanada","CA","1"],["Meksika","MX","52"],["Braziliya","BR","55"],["Argentina","AR","54"],["Chili","CL","56"],["Kolumbiya","CO","57"],["Peru","PE","51"],["Venesuela","VE","58"],["Kuba","CU","53"],["Avstraliya","AU","61"],["Yangi Zelandiya","NZ","64"]];
+const LANGS=[["uz","O‘zbekcha"],["en","English"],["ru","Русский"],["kk","Қазақша"],["ky","Кыргызча"],["tg","Тоҷикӣ"],["tk","Türkmençe"],["az","Azərbaycanca"],["tr","Türkçe"],["hy","Հայերեն"],["ka","ქართული"],["fa","فارسی"],["ps","پښتو"],["ur","اردو"],["ar","العربية"],["he","עברית"],["hi","हिन्दी"],["bn","বাংলা"],["pa","ਪੰਜਾਬੀ"],["gu","ગુજરાતી"],["mr","मराठी"],["ta","தமிழ்"],["te","తెలుగు"],["kn","ಕನ್ನಡ"],["ml","മലയാളം"],["si","සිංහල"],["ne","नेपाली"],["my","မြန်မာ"],["th","ไทย"],["lo","ລາວ"],["km","ខ្មែរ"],["vi","Tiếng Việt"],["id","Bahasa Indonesia"],["ms","Bahasa Melayu"],["fil","Filipino"],["jv","Basa Jawa"],["su","Basa Sunda"],["zh","中文 (简体)"],["zh-TW","中文 (繁體)"],["ja","日本語"],["ko","한국어"],["mn","Монгол"],["bo","བོད་ཡིག"],["ug","ئۇيغۇرچە"],["am","አማርኛ"],["sw","Kiswahili"],["ha","Hausa"],["yo","Yorùbá"],["ig","Igbo"],["so","Soomaali"],["zu","isiZulu"],["xh","isiXhosa"],["af","Afrikaans"],["st","Sesotho"],["sn","chiShona"],["rw","Ikinyarwanda"],["lg","Luganda"],["ny","Chichewa"],["mg","Malagasy"],["ln","Lingála"],["wo","Wolof"],["ff","Fulfulde"],["ti","ትግርኛ"],["om","Afaan Oromoo"],["ak","Akan"],["ee","Eʋegbe"],["ku","Kurdî"],["ckb","کوردی"],["sd","سنڌي"],["it","Italiano"],["es","Español"],["pt","Português"],["fr","Français"],["de","Deutsch"],["nl","Nederlands"],["sv","Svenska"],["no","Norsk"],["da","Dansk"],["fi","Suomi"],["is","Íslenska"],["et","Eesti"],["lv","Latviešu"],["lt","Lietuvių"],["pl","Polski"],["cs","Čeština"],["sk","Slovenčina"],["hu","Magyar"],["ro","Română"],["bg","Български"],["el","Ελληνικά"],["sr","Српски"],["hr","Hrvatski"],["bs","Bosanski"],["sl","Slovenščina"],["mk","Македонски"],["sq","Shqip"],["mt","Malti"],["ga","Gaeilge"],["cy","Cymraeg"],["eu","Euskara"],["ca","Català"],["gl","Galego"],["lb","Lëtzebuergesch"],["be","Беларуская"],["uk","Українська"],["eo","Esperanto"],["la","Latina"],["mi","Te Reo Māori"],["sm","Gagana Sāmoa"],["qu","Runa Simi"],["gn","Avañe'ẽ"],["ht","Kreyòl Ayisyen"],["ay","Aymar aru"]];
+
+// ---------- DAVLAT KODI VA TIL TANLASH ----------
+function flagOf(iso){ return String.fromCodePoint(...[...iso].map(c=>0x1F1E6 + c.charCodeAt(0) - 65)); }
+const countrySel = document.getElementById('countrySelect');
+COUNTRIES.forEach((c,i)=>{
+  const o = document.createElement('option');
+  o.value = i;
+  o.textContent = `${flagOf(c[1])} +${c[2]} ${c[0]}`;
+  if(c[1]==='UZ') o.selected = true;
+  countrySel.appendChild(o);
+});
+const langSelect = document.getElementById('langSelect');
+LANGS.forEach(([code,name])=>{
+  const o = document.createElement('option');
+  o.value = code; o.textContent = name;
+  if(code==='uz') o.selected = true;
+  langSelect.appendChild(o);
+});
+function currentLang(){
+  const saved = localStorage.getItem('powergym_lang');
+  return saved || 'uz';
+}
+const savedLang = localStorage.getItem('powergym_lang');
+if(savedLang) langSelect.value = savedLang;
+langSelect.addEventListener('change', ()=> localStorage.setItem('powergym_lang', langSelect.value));
+function getFullPhone(){
+  const dial = COUNTRIES[+countrySel.value][2];
+  const digits = document.getElementById('loginPhone').value.replace(/\D/g,'');
+  if(digits.length < 6) return '';
+  return '+' + dial + digits;
+}
+
+// ---------- O'ZBEKCHA OVOZ ----------
+let voices = [];
+function loadVoices(){ voices = speechSynthesis.getVoices(); }
+loadVoices(); speechSynthesis.onvoiceschanged = loadVoices;
+function speakUzbek(text, pitch, file){
+  if(file){
+    const a = new Audio(file);
+    a.onerror = ()=>tts(text, pitch);
+    a.play().catch(()=>tts(text, pitch));
+  } else tts(text, pitch);
+}
+function tts(text, pitch){
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  // Matn doim o'zbekcha: o'zbek ovozi yo'q bo'lsa, eng yaqin turk ovozi ishlatiladi
+  const v = voices.find(x=>/^uz/i.test(x.lang)) || voices.find(x=>/^tr/i.test(x.lang));
+  if(v) u.voice = v;
+  u.lang = v ? v.lang : 'uz-UZ';
+  u.rate = .95; u.pitch = pitch;
+  speechSynthesis.speak(u);
+}
+
+// ---------- TRENERLAR: endi har birida telefon raqami ----------
+const trainers = [
+  {name:"Aziza Karimova", g:"f", exp:"8 yil · Yoga & Mobil", phone:"+998901111111", phrases:[
+    "Salom! Men Aziza. Nafasingizni chuqur oling, stressni unuting — men siz bilan birgamishda man.",
+    "Moslashuvchanlik kun sayin oshyapti. Har bir harakatni sekin va aql bovar qilmas bajaring!",
+    "Yoga shunchaki mashq emas — bu hayot tarzi. Bugun siz ajoyib qaror qabul qildingiz!"]},
+  {name:"Malika Yusupova", g:"f", exp:"6 yil · Kardio", phone:"+998902222222", phrases:[
+    "Kardio vaqti! Yuragingiz urishini his qiling, siz bunga tayyorsiz. Men yoningizdaman!",
+    "Har bir qadam — semizlikdan uzoqlashish. Davom eting, natija yaqin!",
+    "Charchadingizmi? To'xtamang! Yana bir daqiqa, ana shu sizni g'olib qiladi!"]},
+  {name:"Dilnoza Rahimova", g:"f", exp:"7 yil · Fitboks", phone:"+998903333333", phrases:[
+    "Muqovsiz qo'llar, kuchli zarba! Birga fitboksni o'rganamiz, energiya to'la man!",
+    "Zarba aniq bo'lishi uchun e'tibor jamlang. Siz bundan ham kuchliroqsiz!",
+    "Fitboks stressni ham, ortiqcha kaloriyani ham urib yuboradi. Zo'r keling!"]},
+  {name:"Zarina Toshpo'latova", g:"f", exp:"5 yil · Pilates", phone:"+998904444444", phrases:[
+    "Munozam tana — munozam ruh. Har bir harakatni sifat bilan bajaramiz!",
+    "Qorin mushaklarini his qiling. Nafas olingda torting, chiqarishda bo'shashtiring.",
+    "Pilates sabr talab qiladi, lekin natijasi hayratda qoldiradi. Ishonch bilan davom eting!"]},
+  {name:"Nilufar Olimova", g:"f", exp:"9 yil · Shaxsiy trener", phone:"+998905555555", phrases:[
+    "Maqsad qo'ying va hech qachon to'xtamang. Men sizning eng katta yordamchingizman!",
+    "Har bir mashqdan keyin o'zingiz bilan faxrlaning. Siz allaqachon g'olib!",
+    "Vazn emas, sog'lik muhim. Men sizga to'g'ri yo'lni ko'rsataman!"]},
+  {name:"Jasur Toshpo'latov", g:"m", exp:"10 yil · Kuch tayyorgarligi", phone:"+998906666666", phrases:[
+    "Men Jasur! Bugun og'irlik ko'taramiz — chegarangizni kengaytiring, men sizni qo'llab-quvvatlayman!",
+    "Skvizat! Oxirgi takror eng muhimi. Yana bitta, siz buni qila olasiz!",
+    "Muskul o'sishi dam olishda sodir bo'ladi. Bugun yaxshi uxlang, ertaga yana zo'r keling!"]},
+  {name:"Bobur Alimov", g:"m", exp:"8 yil · Fitboks", phone:"+998907777777", phrases:[
+    "Hay bir zarbaga tayyormisiz? Men bilan har bir harakat kuchli va aniq bo'ladi!",
+    "Qo'l baland, himoya mustahkam! Siz ringda emas, lekin jasurlik bir xil!",
+    "Chidamli bo'ling! Fitboks sizga tezlik va ishonch beradi. Yuring, boshlaymiz!"]},
+  {name:"Sardor Ismoilov", g:"m", exp:"6 yil · Kardio & HIIT", phone:"+998908888888", phrases:[
+    "HIIT vaqti! Intensiv mashq — tezkor natija. O'zimga ishonch bilan boshlaymiz!",
+    "Yurak tez urilayapti? Ajoyib! Demak, tana ishlayapti. Yana 30 soniya!",
+    "Ter — bu semizlik yig'layapti degani. Davom eting, siz zo'rsiz!"]},
+  {name:"Otabek Nazarov", g:"m", exp:"7 yil · Bodibilding", phone:"+998909999999", phrases:[
+    "Muskullaringiz menga ishonch bildiring. To'g'ri texnika va barqarorlik — kuchli natija!",
+    "Og'irlik sizni sinamaydi — u sizni kuchaydi. Yana bir takror, men yoningizdaman!",
+    "Protein, dam olish va mashq — oltin uchlik. Men sizga barchasini o'rgataman!"]},
+  {name:"Komil Ergashev", g:"m", exp:"5 yil · Funksional mashq", phone:"+998901010101", phrases:[
+    "Har bir takror — yangi rekord. Birga mashq qilamiz, birga g'alaba qozonamiz!",
+    "Kundalik hayot uchun kuch! Funksional mashq sizni harakatda erkin qiladi.",
+    "Siz bugun keldingiz — bu allaqachon g'alaba. Endi eng zo'rini qilamiz!"]}
+];
+const grid = document.getElementById('trainerGrid');
+trainers.forEach((t,i)=>{
+  const el = document.createElement('div');
+  el.className = 'card tilt';
+  el.innerHTML = `
+    <div class="avatar ${t.g}">${t.name.split(' ').map(w=>w[0]).join('')}</div>
+    <span class="tag ${t.g}">${t.g==='f'?'AYOL TRENER':'ERKAK TRENER'}</span>
+    <h3>${t.name}</h3>
+    <p>${t.exp}</p>
+    <button class="speak-btn" onclick="speakTrainer(${i})">🔊 Gapirish</button>
+    <a class="call-btn" href="tel:${t.phone.replace(/\D/g,'')}">📞 ${t.phone.slice(0,4)} ${t.phone.slice(4,6)} ${t.phone.slice(6,9)}-${t.phone.slice(9,11)}-${t.phone.slice(11,13)}</a>`;
+  grid.appendChild(el);
+});
+const phraseIdx = {};
+function speakTrainer(i){
+  const t = trainers[i];
+  phraseIdx[i] = ((phraseIdx[i]||0) + 1) % t.phrases.length;
+  speakUzbek(t.phrases[phraseIdx[i]], t.g==='f' ? 1.2 : .8, `trainer${i+1}.mp3`);
+}
+
+// ---------- DASTURLAR ----------
+const programs = [
+  {icon:"🏋️", name:"Kuch Tayyorgarligi", desc:"Muskl massasini oshirish va kuchni yaxshilash.", advice:"Kuch mashg'ulotida avval katta mushaklarni ishga soling. Har bir harakatda to'g'ri texnika muhimroq — men sizga yordam beraman!"},
+  {icon:"🔥", name:"Kardio", desc:"Semizlikni yo'qotish va yurakni mustahkamlash.", advice:"Kardioda nafas muhim! Burunga orqali nafas oling, og'zingizdan chiqing. 30 daqiqa kuniga — va siz semizlikni yengasiz!"},
+  {icon:"🧘", name:"Yoga & Mobil", desc:"Moslashuvchanlik va muvozanat mashg'ulotlari.", advice:"Har bir pozani 30 soniya ushlab turing. Nafas chuqur va tekis bo'lsin — shunda yoga to'liq ta'sir ko'rsatadi!"},
+  {icon:"🥊", name:"Fitboks", desc:"Chidamlilik va stressni kamaytirish.", advice:"Zarbadan oldin qo'lni qaytarib oling — bu sizni himoya qiladi. Birinchi darsda faqat asosiy harakatlarni o'rganamiz!"},
+  {icon:"🤸", name:"Stretching", desc:"Mushaklarni cho'zish va og'riqlarni yo'qotish.", advice:"Cho'zilishda biron-bir og'riq bo'lmasligi kerak! 10 daqiqalik stretching — butun kunga yengillik!"},
+  {icon:"🏃", name:"Yugurish Klubi", desc:"Tashkiliy yugurish va marafonga tayyorgarlik.", advice:"Yugurishdan oldin 5 daqiqa yengil isinish shart! Do'stlaringizni chaqiring — birga yugurgan zo'r!"}];
+const pGrid = document.getElementById('programGrid');
+programs.forEach((p)=>{
+  const el = document.createElement('div');
+  el.className = 'card tilt';
+  el.innerHTML = `<div class="icon">${p.icon}</div><h3>${p.name}</h3><p>${p.desc}</p>
+    <button class="speak-btn" onclick='speakUzbek(${JSON.stringify(p.advice)},1)'>🔊 Mashq Maslahati</button>`;
+  pGrid.appendChild(el);
+});
+
+// ---------- KALKULYATOR ----------
+function calcCal(){
+  const age=+document.getElementById('age').value, w=+document.getElementById('weight').value,
+        h=+document.getElementById('height').value, g=document.getElementById('gender').value,
+        act=+document.getElementById('activity').value;
+  const out=document.getElementById('calcOut');
+  if(!age||!w||!h){ out.textContent="Iltimos, barcha maydonlarni to'ldiring!"; return; }
+  const bmr = g==='m' ? 10*w+6.25*h-5*age+5 : 10*w+6.25*h-5*age-161;
+  const total = Math.round(bmr*act);
+  out.textContent = `Kunlik ehtiyoj: ~${total} kkal`;
+  speakUzbek(`Sizning kunlik kaloriya ehtiyojingiz taxminan ${total} kaloriya. Men sizga to'g'ri ovqatlanish rejasini tuzib beraman!`, 1);
+}
+
+// ---------- FAQ ----------
+document.querySelectorAll('.faq-q').forEach(q=>{
+  q.addEventListener('click', ()=>{
+    const item = q.parentElement, wasOpen = item.classList.contains('open');
+    document.querySelectorAll('.faq-item').forEach(i=>i.classList.remove('open'));
+    if(!wasOpen) item.classList.add('open');
+  });
+});
+
+// ---------- V2: drag uchun holat ----------
+let dragRot = 0;
+// ---------- 3D SAHNA ----------
+const canvas = document.getElementById('bg3d');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x07070c, 0.03);
+const camera = new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .1, 100);
+camera.position.set(0, 1, 12);
+scene.add(new THREE.AmbientLight(0x404060, 1.1));
+const l1 = new THREE.PointLight(0xd4ff00, 2.2, 40); l1.position.set(6, 6, 6); scene.add(l1);
+const l2 = new THREE.PointLight(0xff3d00, 1.8, 40); l2.position.set(-6, 4, -4); scene.add(l2);
+const l3 = new THREE.PointLight(0x00ffa3, 1.2, 30); l3.position.set(0, -4, 5); scene.add(l3);
+function makeDumbbell(scale){
+  const g = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({color:0x9999aa, metalness:.9, roughness:.25});
+  const dark  = new THREE.MeshStandardMaterial({color:0x22222c, metalness:.7, roughness:.4});
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,2.6,24), metal);
+  handle.rotation.z = Math.PI/2; g.add(handle);
+  [-1,1].forEach(s=>{
+    const p1 = new THREE.Mesh(new THREE.CylinderGeometry(.85,.85,.28,32), dark);
+    p1.rotation.z = Math.PI/2; p1.position.x = s*1.15; g.add(p1);
+    const p2 = new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,.22,32), metal);
+    p2.rotation.z = Math.PI/2; p2.position.x = s*1.42; g.add(p2);
+  });
+  g.scale.setScalar(scale);
+  return g;
+}
+const dumbbell = makeDumbbell(1); dumbbell.position.y = 1.2; scene.add(dumbbell);
+const dumbbell2 = makeDumbbell(.55); dumbbell2.position.set(-5, 3, -4); dumbbell2.rotation.z = .6; scene.add(dumbbell2);
+const dumbbell3 = makeDumbbell(.4); dumbbell3.position.set(5, -1, -6); dumbbell3.rotation.z = -.4; scene.add(dumbbell3);
+const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(1.1, .3, 140, 20),
+  new THREE.MeshStandardMaterial({color:0x1a1a24, metalness:.8, roughness:.3, emissive:0xd4ff00, emissiveIntensity:.08}));
+knot.position.set(4.5, 3.2, -5); scene.add(knot);
+const rings = [];
+for(let i=0;i<5;i++){
+  const r = new THREE.Mesh(new THREE.TorusGeometry(1+i*.7, .04, 12, 60),
+    new THREE.MeshBasicMaterial({color: i%2 ? 0xd4ff00 : 0xff3d00, transparent:true, opacity:.35}));
+  r.position.set(-4, 1, -6-i*1.5); rings.push(r); scene.add(r);
+}
+function makeKettlebell(){
+  const g=new THREE.Group();
+  const m=new THREE.MeshStandardMaterial({color:0x22222c,metalness:.8,roughness:.35});
+  const body=new THREE.Mesh(new THREE.SphereGeometry(.6,32,24),m); body.position.y=-.1; g.add(body);
+  const handle=new THREE.Mesh(new THREE.TorusGeometry(.42,.09,16,40,Math.PI),m); handle.position.y=.6; g.add(handle);
+  return g;
+}
+const kettle=makeKettlebell(); kettle.position.set(-4.5,-1.2,-3); scene.add(kettle);
+const orbs=[];
+for(let i=0;i<6;i++){
+  const o=new THREE.Mesh(new THREE.IcosahedronGeometry(.25,1),
+    new THREE.MeshStandardMaterial({color:i%2?0x00e5ff:0x7c4dff,emissive:i%2?0x00e5ff:0x7c4dff,emissiveIntensity:.4,metalness:.5,roughness:.2}));
+  orbs.push(o); scene.add(o);
+}
+const gridFloor = new THREE.GridHelper(60, 60, 0x2a3a00, 0x111118);
+gridFloor.position.y = -2.2; scene.add(gridFloor);
+const pGeo = new THREE.BufferGeometry();
+const pCount = 900, pos = new Float32Array(pCount*3);
+for(let i=0;i<pCount*3;i++) pos[i] = (Math.random()-.5)*45;
+pGeo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({color:0xd4ff00, size:.05, transparent:true, opacity:.7}));
+scene.add(particles);
+
+let mx=0,my=0;
+addEventListener('mousemove', e=>{ mx=(e.clientX/innerWidth-.5)*2; my=(e.clientY/innerHeight-.5)*2; });
+let scrollY = 0;
+addEventListener('scroll', ()=> scrollY = window.scrollY);
+function resize(){
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+const clock = new THREE.Clock();
+(function animate(){
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  dumbbell.rotation.y = t*.4 + mx*.6 + dragRot;
+  dumbbell.rotation.x = Math.sin(t*.5)*.15 + my*.25;
+  dumbbell.position.y = 1.2 + Math.sin(t*1.4)*.25;
+  dumbbell2.rotation.y = -t*.5; dumbbell2.position.y = 3 + Math.sin(t*.9+1)*.35;
+  dumbbell3.rotation.y = t*.6;  dumbbell3.position.y = -1 + Math.sin(t*1.1+2)*.3;
+  knot.rotation.x = t*.3; knot.rotation.y = t*.45;
+  rings.forEach((r,i)=>{ r.rotation.x = t*(.2+i*.05); r.rotation.y = t*.15; });
+  particles.rotation.y = t*.03;
+  kettle.rotation.y = t*.7; kettle.position.y = -1.2 + Math.sin(t*1.2+1)*.3;
+  orbs.forEach((o,i)=>{ const a=t*.4+i*Math.PI/3; o.position.set(Math.cos(a)*6, Math.sin(t*.8+i)*2.2, -4+Math.sin(a)*3); });
+  camera.position.y = 1 - scrollY*0.002;
+  camera.position.x += (mx*1.5 - camera.position.x)*.05;
+  camera.lookAt(0, 0, 0);
+  renderer.render(scene, camera);
+})();
+
+// ---------- 3D TILT ----------
+document.querySelectorAll('.tilt').forEach(card=>{
+  card.addEventListener('mousemove', e=>{
+    const r = card.getBoundingClientRect();
+    const x = (e.clientX - r.left)/r.width - .5;
+    const y = (e.clientY - r.top)/r.height - .5;
+    card.style.transform = `perspective(800px) rotateY(${x*14}deg) rotateX(${-y*14}deg) translateY(-8px)`;
+  });
+  card.addEventListener('mouseleave', ()=> card.style.transform = '');
+});
+
+
+// ---------- V2: PROGRESS BAR, COUNTER, MAGNETIK TUGMA, 3D TILT HERO ----------
+addEventListener('scroll', ()=>{
+  const h = document.documentElement;
+  document.getElementById('progress').style.width = (scrollY/(h.scrollHeight-h.clientHeight)*100)+'%';
+});
+document.querySelectorAll('.btn').forEach(b=>{
+  b.addEventListener('mousemove', e=>{
+    const r=b.getBoundingClientRect();
+    const x=e.clientX-r.left, y=e.clientY-r.top;
+    b.style.setProperty('--mx', x+'px'); b.style.setProperty('--my', y+'px');
+    b.style.transform=`translate(${(x-r.width/2)*.12}px,${(y-r.height/2)*.2}px)`;
+  });
+  b.addEventListener('mouseleave', ()=> b.style.transform='');
+});
+const h1 = document.querySelector('.hero h1');
+document.querySelector('.hero').addEventListener('mousemove', e=>{
+  const x=(e.clientX/innerWidth-.5), y=(e.clientY/innerHeight-.5);
+  h1.style.transform=`rotateY(${x*14}deg) rotateX(${-y*10}deg)`;
+});
+document.querySelector('.hero').addEventListener('mouseleave', ()=> h1.style.transform='');
+
+// Hero dumbbell: sichqoncha bilan aylantirish va bosganda zarrachalar portlashi
+const heroEl = document.querySelector('.hero');
+let dragging=false, lastX=0;
+heroEl.addEventListener('pointerdown', e=>{ dragging=true; lastX=e.clientX; });
+addEventListener('pointerup', ()=> dragging=false);
+addEventListener('pointermove', e=>{ if(dragging){ dragRot += (e.clientX-lastX)*.01; lastX=e.clientX; } });
+heroEl.addEventListener('click', e=>{
+  if(e.target.closest('a,button')) return;
+  burst(e.clientX, e.clientY);
+});
+function burst(cx, cy){
+  for(let i=0;i<18;i++){
+    const p=document.createElement('span');
+    const a=Math.random()*Math.PI*2, d=40+Math.random()*90;
+    p.style.cssText=`position:fixed;left:${cx}px;top:${cy}px;width:6px;height:6px;border-radius:50%;
+      background:${i%2?'#d4ff00':'#ff3d00'};pointer-events:none;z-index:60;transition:transform .7s ease-out,opacity .7s`;
+    document.body.appendChild(p);
+    requestAnimationFrame(()=>{ p.style.transform=`translate(${Math.cos(a)*d}px,${Math.sin(a)*d}px) scale(.2)`; p.style.opacity='0'; });
+    setTimeout(()=>p.remove(), 800);
+  }
+}
+
+// Raqamlar sanagichi (statistika bo'limi ko'ringanda)
+const counters = document.querySelectorAll('.stat h2');
+const cObs = new IntersectionObserver(es=>es.forEach(e=>{
+  if(!e.isIntersecting) return;
+  const el=e.target; if(el.dataset.done) return; el.dataset.done=1;
+  const txt=el.textContent.trim(); const num=parseFloat(txt.replace(/[^\d.]/g,''));
+  if(isNaN(num)) return;
+  const suffix=txt.replace(/[\d.\s]/g,'');
+  const start=performance.now(), dur=1400;
+  (function step(now){
+    const p=Math.min((now-start)/dur,1);
+    const v=Math.round(num*(1-Math.pow(1-p,3)));
+    el.textContent=v.toLocaleString('en-US').replace(/,/g,' ')+suffix;
+    if(p<1) requestAnimationFrame(step);
+  })(start);
+}), {threshold:.6});
+counters.forEach(c=>cObs.observe(c));
+
+// Kartalarga ketma-ket paydo bo'lish
+document.querySelectorAll('.grid').forEach(g=>{
+  [...g.children].forEach((c,i)=>{ c.style.setProperty('--i', i); c.classList.add('reveal'); });
+});
+
+
+// ---------- V2: BMI ----------
+function calcBMI(){
+  const w=+document.getElementById('bmiW').value, hcm=+document.getElementById('bmiH').value;
+  const out=document.getElementById('bmiOut');
+  if(!w||!hcm){ out.textContent="Vazn va bo'yni kiriting"; out.style.color="#ff7a4d"; return; }
+  const bmi=w/Math.pow(hcm/100,2);
+  let cat, col;
+  if(bmi<18.5){cat="Kam vazn";col="#4fd8ff";}
+  else if(bmi<25){cat="Normal";col="#d4ff00";}
+  else if(bmi<30){cat="Ortiqcha vazn";col="#ffb020";}
+  else {cat="Semizlik";col="#ff3d00";}
+  out.style.color=col;
+  out.textContent=`BMI: ${bmi.toFixed(1)} — ${cat}`;
+  speakUzbek(`Sizning BMI ko'rsatkichingiz ${bmi.toFixed(1)}. Holat: ${cat}.`, 1);
+}
+
+// ---------- V2: SUV TREKERI ----------
+const WATER_GOAL=8;
+let water=+(localStorage.getItem('powergym_water')||0);
+const waterGrid=document.getElementById('waterGrid');
+for(let i=0;i<WATER_GOAL;i++){
+  const g=document.createElement('div'); g.className='glass'; g.onclick=()=>setWater(i+1);
+  waterGrid.appendChild(g);
+}
+function setWater(n){
+  water = (water===n) ? n-1 : n;
+  localStorage.setItem('powergym_water', water);
+  renderWater();
+  if(water===WATER_GOAL) speakUzbek("Ajoyib! Bugungi suv normasini bajardingiz!", 1.1);
+}
+function renderWater(){
+  [...waterGrid.children].forEach((g,i)=> g.classList.toggle('on', i<water));
+  document.getElementById('waterCount').textContent=water;
+  document.getElementById('waterRing').style.strokeDashoffset = 326.7*(1-water/WATER_GOAL);
+}
+renderWater();
+
+// ---------- V2: INTERVAL TAYMER ----------
+const WORK=30, REST=15, ROUNDS=6;
+let tState={running:false, phase:'tayyor', left:WORK, round:0, id:null};
+function tickTimer(){
+  tState.left--;
+  if(tState.left<=0){
+    if(tState.phase==='ish'){
+      if(tState.round>=ROUNDS){ finishTimer(); return; }
+      tState.phase='dam'; tState.left=REST;
+      speakUzbek("Dam oling!", 1);
+    } else {
+      tState.phase='ish'; tState.round++; tState.left=WORK;
+      speakUzbek(`Davra ${tState.round}. Boshlang!`, 1.1);
+    }
+  }
+  renderTimer();
+}
+function renderTimer(){
+  const total = tState.phase==='dam'?REST:WORK;
+  const p = tState.phase==='tayyor' ? 1 : tState.left/total;
+  document.getElementById('timerRing').style.strokeDashoffset = 326.7*(1-p);
+  document.getElementById('timerNum').textContent = tState.phase==='tayyor'?WORK:tState.left;
+  document.getElementById('timerRound').textContent = `DAVRA ${tState.round}/${ROUNDS}`;
+  document.getElementById('timerPhase').textContent = tState.phase==='ish'?'🔥 ISH':tState.phase==='dam'?'😮‍💨 DAM':'TAYYOR';
+}
+function toggleTimer(){
+  const btn=document.getElementById('timerStart');
+  if(tState.running){ clearInterval(tState.id); tState.running=false; btn.textContent='Davom etish'; return; }
+  if(tState.phase==='tayyor'){ tState.phase='ish'; tState.round=1; tState.left=WORK; speakUzbek("Boshlaymiz! Birinchi davra.", 1.1); }
+  tState.running=true; btn.textContent='To\u2019xtatish';
+  tState.id=setInterval(tickTimer,1000);
+  renderTimer();
+}
+function finishTimer(){
+  clearInterval(tState.id); tState.running=false;
+  document.getElementById('timerPhase').textContent='🏆 TUGADI!';
+  document.getElementById('timerStart').textContent='Boshlash';
+  tState.phase='tayyor'; tState.round=0;
+  speakUzbek("Zo'r! Barcha davralarni tugatdingiz!", 1.1);
+  burst(innerWidth/2, innerHeight/2);
+}
+function resetTimer(){
+  clearInterval(tState.id);
+  tState={running:false, phase:'tayyor', left:WORK, round:0, id:null};
+  document.getElementById('timerStart').textContent='Boshlash';
+  renderTimer();
+}
+renderTimer();
+
+// ---------- V2: YOZILISH FORMASI ----------
+const bkProgram=document.getElementById('bkProgram');
+programs.forEach(p=>{ const o=document.createElement('option'); o.value=p.name; o.textContent=p.icon+' '+p.name; bkProgram.appendChild(o); });
+const bkTrainer=document.getElementById('bkTrainer');
+trainers.forEach(t=>{ const o=document.createElement('option'); o.value=t.name; o.textContent=t.name+' ('+t.exp.split('·')[1].trim()+')'; bkTrainer.appendChild(o); });
+document.getElementById('bkDate').min = new Date().toISOString().slice(0,10);
+function bookSession(){
+  const p=bkProgram.value, t=bkTrainer.value, d=document.getElementById('bkDate').value;
+  const msg=document.getElementById('bkMsg');
+  if(!d){ msg.style.color='#ff7a4d'; msg.textContent="Iltimos, sanani tanlang!"; return; }
+  const list=JSON.parse(localStorage.getItem('powergym_bookings')||'[]');
+  list.push({p,t,d,at:Date.now()});
+  fetch('/api/booking', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({program:p, trainer:t, date:d})}).catch(()=>{});
+  localStorage.setItem('powergym_bookings', JSON.stringify(list));
+  msg.style.color='var(--accent)';
+  msg.textContent=`✅ ${d} — ${p} (${t}). Tez orada bog'lanamiz!`;
+  speakUzbek(`Rahmat! ${d} kuni ${p} darsiga yozildingiz.`, 1.1);
+  burst(innerWidth/2, innerHeight/2);
+}
+
+
+// ---------- V3: SUN'IY YORDAMCHI (xalqaro murabbiylar) ----------
+const COACHES = [
+  {id:'uz', flag:'🇺🇿', name:'Dilshod', country:"O'zbekiston", spec:'kuch va umumiy tayyorgarlik', greet:"Assalomu alaykum! Men Dilshod, O'zbekistondan. Kuch mashqlari va umumiy tayyorgarlik bo'yicha yordam beraman.", style:'Samimiy va sodda', tip:"Har kuni 20 daqiqa bo'lsa ham mashq qiling, izchillik eng muhim!"},
+  {id:'tr', flag:'🇹🇷', name:'Elif', country:'Turkiya', spec:'yoga va moslashuvchanlik', greet:"Merhaba! Men Elif, Turkiyadanman. Yoga va cho'zilish bo'yicha maslahat beraman.", style:'Tinch va mehribon', tip:"Nafasingizni harakat bilan muvofiqlashtiring."},
+  {id:'jp', flag:'🇯🇵', name:'Kenji', country:'Yaponiya', spec:'intervalli va aniq texnika', greet:"Konnichiwa! Men Kenji. Texnika va intervalli mashqlar bo'yicha yordam beraman.", style:'Aniq va tartibli', tip:"Mukammal texnika — tezlikdan ustun."},
+  {id:'br', flag:'🇧🇷', name:'Lucas', country:'Braziliya', spec:'kardio va raqsli mashqlar', greet:"Oi! Men Lucas, Braziliyadan. Kardio va raqsli mashqlar bo'yicha yordam beraman!", style:'Energetik', tip:"Musiqa qo'ying va harakatni his qiling!"},
+  {id:'kr', flag:'🇰🇷', name:'Min-jun', country:'Janubiy Koreya', spec:'funksional va uyqu/tiklanish', greet:"Annyeong! Men Min-jun. Tiklanish va funksional mashqlar bo'yicha yordam beraman.", style:'Ehtiyotkor', tip:"Dam olish ham mashqning bir qismi."},
+  {id:'eg', flag:'🇪🇬', name:'Omar', country:'Misr', spec:'vazn yo\'qotish va ovqatlanish', greet:"Ahlan! Men Omar, Misrdan. Vazn yo'qotish va sog'lom ovqatlanish bo'yicha maslahat beraman.", style:'Qat\'iyatli', tip:"Oqsilga boy ovqat va suv — asosiy qoidalar."},
+  {id:'es', flag:'🇪🇸', name:'Sofia', country:'Ispaniya', spec:"pilates va qomat", greet:"¡Hola! Men Sofia, Ispaniyadan. Pilates va qomatni tuzatish bo'yicha yordam beraman.", style:'Nafis', tip:"Qorin mushaklarini nafas bilan boshqaring."},
+  {id:'us', flag:'🇺🇸', name:'Jake', country:'AQSh', spec:'bodibilding va muskul massasi', greet:"Hey! Men Jake, AQShdan. Muskul massasini oshirish bo'yicha yordam beraman.", style:'Motivatsion', tip:"Progressiv yuklama — har hafta biroz og'irroq!"},
+  {id:'de', flag:'🇩🇪', name:'Lena', country:'Germaniya', spec:'sog\'lom turmush va rejalashtirish', greet:"Hallo! Ich bin Lena, Germaniyadan. Mashq rejasi va sog'lom turmush bo'yicha yordam beraman.", style:'Rejali va aniq', tip:"Haftalik reja yozing va unga amal qiling."},
+  {id:'in', flag:'🇮🇳', name:'Arjun', country:'Hindiston', spec:'yoga va meditatsiya', greet:"Namaste! Men Arjun, Hindistondan. Yoga va meditatsiya bo'yicha yordam beraman.", style:'Xotirjam', tip:"Har kuni 5 daqiqa meditatsiya stressni kamaytiradi."},
+  {id:'kz', flag:'🇰🇿', name:'Aida', country:"Qozog'iston", spec:'kardio va chidamlilik', greet:"Sälem! Men Aida, Qozog'istondan. Kardio va chidamlilik bo'yicha yordam beraman.", style:'Quvnoq', tip:"Yurak urishini nazorat qiling — 120–150 oralig'ida bo'lsin."}
+];
+let activeCoach = 0;
+const quick = ["Vazn yo'qotish", "Muskul o'stirish", "Boshlovchi uchun reja", "Narxlar", "Yozilish", "Ovqatlanish"];
+function openAI(){
+  document.getElementById('chatBg').classList.add('open');
+  if(!document.getElementById('chatMsgs').children.length) addBot(COACHES[activeCoach].greet + "\n\nSavolingizni yozing yoki pastdagi tugmalardan birini tanlang.");
+  renderCoachChips(); renderQuick();
+}
+function closeAI(){ document.getElementById('chatBg').classList.remove('open'); }
+function renderCoachChips(){
+  const box = document.getElementById('coachChips'); box.innerHTML='';
+  COACHES.forEach((c,i)=>{
+    const b=document.createElement('button'); b.className='coach-chip'+(i===activeCoach?' on':'');
+    b.textContent=c.flag+' '+c.name; b.onclick=()=>switchCoach(i); box.appendChild(b);
+  });
+  const c=COACHES[activeCoach];
+  document.getElementById('chatTitle').textContent = `${c.flag} ${c.name} — ${c.country}`;
+  document.getElementById('chatSub').textContent = `Mutaxassislik: ${c.spec}`;
+}
+function renderQuick(){
+  const box=document.getElementById('chatQuick'); box.innerHTML='';
+  quick.forEach(q=>{ const b=document.createElement('button'); b.textContent=q; b.onclick=()=>askAI(q); box.appendChild(b); });
+}
+function switchCoach(i){
+  activeCoach=i;
+  const c=COACHES[i];
+  addBot(`${c.flag} Endi siz ${c.name} (${c.country}) bilan gaplashyapsiz.\n${c.greet}`);
+  renderCoachChips();
+}
+function addMsg(text, who){
+  const box=document.getElementById('chatMsgs');
+  const d=document.createElement('div'); d.className='msg '+who; d.textContent=text;
+  box.appendChild(d); box.scrollTop=box.scrollHeight; return d;
+}
+function addBot(text){ return addMsg(text,'bot'); }
+function sendAI(){
+  const inp=document.getElementById('chatIn'); const t=inp.value.trim();
+  if(!t) return; inp.value=''; askAI(t);
+}
+function askAI(text){
+  addMsg(text,'me');
+  const box=document.getElementById('chatMsgs');
+  const typing=document.createElement('div'); typing.className='typing';
+  typing.innerHTML='<span></span><span></span><span></span>'; box.appendChild(typing); box.scrollTop=box.scrollHeight;
+  const c = COACHES[activeCoach];
+  fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({coach:c.name, country:c.country, message:text})})
+    .then(r=>{ if(!r.ok) throw new Error(); return r.json(); })
+    .then(d=>d.reply)
+    .catch(()=>coachReply(c, text))
+    .then(answer=>{
+      typing.remove();
+      addBot(answer);
+      speakUzbek(answer.slice(0,200), 1);
+    });
+}
+// Qoidaga asoslangan javoblar (kalit so'zlar bo'yicha). Haqiqiy AI uchun server ulanishi kerak.
+function coachReply(c, q){
+  const s=q.toLowerCase();
+  const has=(...w)=>w.some(x=>s.includes(x));
+  if(has('salom','assalom','hello','hi','hola','privet','zdravstv'))
+    return `${c.flag} ${c.greet}`;
+  if(has('vazn','semir','yog','ozish','kilo'))
+    return `${c.name}: Vazn yo'qotish uchun haftasiga 3 marta kardio (30–40 daqiqa) va kuch mashqlarini birlashtiring. Ovqatda oqsil ko'paysin, shakarli ichimliklar kamaysin. ${c.tip}`;
+  if(has('muskul','massa','kuch','og\'ir','bodibild'))
+    return `${c.name}: Muskul uchun har mashqni 8–12 takror bilan bajaring va har hafta og'irlikni biroz oshiring. Mashqlar orasida 48 soat dam bo'lsin. ${c.tip}`;
+  if(has('boshlov','yangi','birinchi','rejа','reja'))
+    return `${c.name}: Boshlovchilar uchun 3 kunlik reja: 1-kun — umumiy kuch (squat, push-up); 2-kun — 20 daqiqa yurish; 3-kun — cho'zilish va yoga. 2 hafta davomida shu tartibni davom eting. ${c.tip}`;
+  if(has('narx','pul','tarif','so\'m','qancha'))
+    return "Tariflar: Standart — 200 000 so'm/oy, Pro — 350 000 so'm/oy, VIP — 550 000 so'm/oy. Birinchi dars bepul!";
+  if(has('yoz','boshlash','ro\'yxat','qachon','vaqt','soat'))
+    return "Mashqqa yozilish uchun «Yozilish» bo'limidan dastur va sana tanlang yoki +998 90 283-54-45 raqamiga qo'ng'iroq qiling. Zal 24/7 ochiq.";
+  if(has('ovqat','diyet','parhez','protein','kaloriya'))
+    return `${c.name}: Kunlik kaloriyangizni kalkulyatorda hisoblang. Ovqatda sabzavot, oqsil va murakkab uglevodlar bo'lsin. ${c.tip}`;
+  if(has('yoga','cho\'z','moslash','pilates','meditats'))
+    return `${c.name}: Har pozani 30 soniya ushlab turing, nafas tekis bo'lsin. ${c.tip}`;
+  if(has('kardio','yugur','chidam','yurak'))
+    return `${c.name}: Kardioda yurak urishi maqsad zonasida bo'lsin. Boshlovchi uchun 20 daqiqa tezkor yurish yetarli. ${c.tip}`;
+  return `${c.name}: Savolingizni aniqroq yozing — masalan, «vazn yo'qotish», «muskul o'stirish» yoki «boshlovchi reja». ${c.tip}`;
+}
+
+// ---------- V3: YANGILIKLAR (shu yerdan tahrirlang) ----------
+const NEWS = [
+  {date:"2026-12-01", title:"Yangi Pilates guruhi", text:"Zarina Toshpo'latova bilan haftasiga 2 marta yangi guruh ochildi.", isNew:true},
+  {date:"2026-11-20", title:"Qishki chegirma", text:"Yillik obunada 15% chegirma. Cheklangan muddat!", isNew:true},
+  {date:"2026-11-05", title:"24/7 rejim kengaytirildi", text:"Kechki soatlarda ham zal va jihozlar to'liq ishlaydi.", isNew:false},
+  {date:"2026-10-15", title:"Suv va tiklanish zonasi", text:"Yangi tiklanish xonasi va suv trekeri ilovaga qo'shildi.", isNew:false}
+];
+// Yangi video qo'shish: YouTube video ID sini shu ro'yxatga qo'shing
+const NEW_VIDEOS = [
+  // {id:"VIDEO_ID", title:"Yangi mashq nomi"}
+];
+function renderNews(){
+  const g=document.getElementById('newsGrid');
+  NEWS.forEach(n=>{
+    const d=document.createElement('div');
+    d.className='card glow-border news-card tilt';
+    d.innerHTML=`${n.isNew?'<span class="new-badge">YANGI</span>':''}<div class="news-date">${n.date}</div><h3>${n.title}</h3><p>${n.text}</p>`;
+    g.appendChild(d);
+  });
+}
+function renderVideos(){
+  const g=document.getElementById('videoGrid');
+  NEW_VIDEOS.forEach(v=>{
+    const b=document.createElement('div'); b.className='video-box';
+    b.innerHTML=`<iframe src="https://www.youtube.com/embed/${v.id}" title="${v.title}" allowfullscreen loading="lazy"></iframe>`;
+    g.appendChild(b);
+  });
+}
+renderNews(); renderVideos();
+
+
+// ---------- V4: MAHALLIY MURABBIYLAR, ANIMATSIYA, INGLIZCHA ----------
+const ISO_BY_COACH = {"O'zbekiston":"UZ","Turkiya":"TR","Yaponiya":"JP","Braziliya":"BR","Janubiy Koreya":"KR","Misr":"EG","Ispaniya":"ES","AQSh":"US","Germaniya":"DE","Hindiston":"IN","Qozog'iston":"KZ"};
+function renderLocalCoaches(iso){
+  const grid=document.getElementById('localGrid');
+  const title=document.getElementById('localTitle');
+  const note=document.getElementById('localNote');
+  grid.innerHTML='';
+  const countryName = (COUNTRIES.find(c=>c[1]===iso)||[])[0] || '';
+  let list = COACHES.map((c,i)=>({c,i})).filter(x=>ISO_BY_COACH[x.c.country]===iso);
+  if(list.length){
+    title.textContent = `Coaches in ${countryName}`;
+    note.textContent = `${list.length} coach${list.length>1?'es':''} from your country are ready to help.`;
+  } else {
+    list = COACHES.map((c,i)=>({c,i}));
+    title.textContent = 'International Coaches';
+    note.textContent = countryName ? `No local coach yet for ${countryName}. Here are coaches from around the world.` : 'Our coaches from around the world.';
+  }
+  list.forEach(({c,i},n)=>{
+    const d=document.createElement('div');
+    d.className='card glow-border local-coach fx-card';
+    d.style.setProperty('--i', n);
+    d.innerHTML=`<span class="flag-big">${c.flag}</span><h3>${c.name}</h3>
+      <div class="meta">${c.country} · ${c.spec}</div>
+      <p>${c.tip}</p>
+      <button class="btn" data-coach="${i}">Chat with ${c.name}</button>`;
+    grid.appendChild(d);
+  });
+  grid.querySelectorAll('[data-coach]').forEach(b=>b.onclick=()=>{ activeCoach=+b.dataset.coach; openAI(); });
+  document.getElementById('local-coaches').scrollIntoView({behavior:'smooth'});
+}
+
+// Kirgandan keyin: davlat, til, telefon kodi va murabbiylar
+const _origLogin = doLogin;
+doLogin = function(){
+  _origLogin.apply(this, arguments);
+  const u = JSON.parse(localStorage.getItem('powergym_user')||'null');
+  if(!u) return;
+  const idx = COUNTRIES.findIndex(c => u.phone && u.phone.startsWith('+'+c[2]));
+  const iso = idx>=0 ? COUNTRIES[idx][1] : 'UZ';
+  countrySel.value = idx>=0 ? String(idx) : countrySel.value;
+  if(u.lang){ langSelect.value=u.lang; localStorage.setItem('powergym_lang',u.lang); applyLang(); }
+  renderLocalCoaches(iso);
+  const w=document.createElement('div'); w.className='welcome';
+  w.textContent = `Welcome, ${u.name}! 💪`;
+  document.body.appendChild(w); setTimeout(()=>w.remove(), 4000);
+  burst(innerWidth/2, innerHeight/3);
+};
+// Sayt ochilganda oldingi kirish bo'lsa, mahalliy bo'lim ham chiqsin
+(function initLocal(){
+  const u = JSON.parse(localStorage.getItem('powergym_user')||'null');
+  if(!u) return;
+  const idx = COUNTRIES.findIndex(c => u.phone && u.phone.startsWith('+'+c[2]));
+  renderLocalCoaches(idx>=0 ? COUNTRIES[idx][1] : 'UZ');
+})();
+
+// ---------- INGLIZCHA INTERFEYS (default) ----------
+// Sayt matnlarini ingliz tiliga o'tkazadi. Boshqa tillar tanlansa, matnlar o'zgarmaydi.
+const EN = {
+  "Sun'iy yordamchim":"AI Assistant","Kirish":"Login","Chiqish":"Logout","Yangiliklar":"News",
+  "Shaxsiy Panel":"Personal Panel","Mashqqa Yozilish":"Book a Class","Yozilish":"Book a Class",
+  "Murabbiylar":"Trainers","Dasturlar":"Programs","Tariflar":"Pricing","Videolar":"Videos",
+  "Aloqa":"Contact","Hisoblash":"Calculate","Qayta":"Reset","Boshlash":"Start",
+  "Ismingiz":"Your name","Telefon raqamingiz":"Phone number","Parol":"Password",
+  "Ro'yxatdan o'tish":"Sign up","Kirish tugmasi":"Login button",
+  "Savolingizni yozing":"Type your question","Yuborish":"Send","Bekor qilish":"Cancel",
+  "Vazn":"Weight","Bo'y":"Height","Suv Trekeri":"Water Tracker","Interval Taymer":"Interval Timer",
+  "BMI Kalkulyatori":"BMI Calculator","Kaloriya kalkulyatori":"Calorie Calculator",
+  "Tez-tez so'raladigan savollar":"FAQ","Bog'lanish":"Get in touch"
+};
+function applyLang(){
+  const lang = currentLang();
+  document.documentElement.lang = lang;
+  if(lang !== 'en') return;
+  const keys = Object.keys(EN).sort((a,b)=>b.length-a.length);
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => (n.parentNode && !/SCRIPT|STYLE|TEXTAREA/.test(n.parentNode.nodeName)) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
+  });
+  const nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(n=>{
+    let t=n.nodeValue;
+    keys.forEach(k=>{ if(t.includes(k)) t=t.split(k).join(EN[k]); });
+    if(t!==n.nodeValue) n.nodeValue=t;
+  });
+  document.querySelectorAll('input[placeholder],textarea[placeholder]').forEach(el=>{
+    keys.forEach(k=>{ if(el.placeholder.includes(k)) el.placeholder = el.placeholder.split(k).join(EN[k]); });
+  });
+}
+// Default: ingliz tili
+if(!localStorage.getItem('powergym_lang')){ localStorage.setItem('powergym_lang','en'); }
+langSelect.value = localStorage.getItem('powergym_lang');
+langSelect.addEventListener('change', ()=>{ localStorage.setItem('powergym_lang', langSelect.value); applyLang(); });
+
+
+// ---------- V5: 10 TILLI INTERFEYS ----------
+const I18N = {"Dasturlar": {"uz": "Dasturlar", "en": "Programs", "ru": "Программы", "tr": "Programlar", "kk": "Бағдарламалар", "ky": "Программалар", "tk": "Programlar", "az": "Proqramlar", "tg": "Барномаҳо", "ar": "البرامج"}, "Trenerlar": {"uz": "Trenerlar", "en": "Trainers", "ru": "Тренеры", "tr": "Antrenörler", "kk": "Жаттықтырушылар", "ky": "Машыктыруучулар", "tk": "Türgenleşdirijiler", "az": "Məşqçilər", "tg": "Мураббиён", "ar": "المدربون"}, "Videolar": {"uz": "Videolar", "en": "Videos", "ru": "Видео", "tr": "Videolar", "kk": "Бейнелер", "ky": "Видеолор", "tk": "Wideolar", "az": "Videolar", "tg": "Видеоҳо", "ar": "الفيديوهات"}, "Jadval": {"uz": "Jadval", "en": "Schedule", "ru": "Расписание", "tr": "Program", "kk": "Кесте", "ky": "Жадыбал", "tk": "Tertip", "az": "Cədvəl", "tg": "Ҷадвал", "ar": "الجدول"}, "Kalkulyator": {"uz": "Kalkulyator", "en": "Calculator", "ru": "Калькулятор", "tr": "Hesaplayıcı", "kk": "Калькулятор", "ky": "Эсептегич", "tk": "Hasaplaýjy", "az": "Kalkulyator", "tg": "Ҳисобкунак", "ar": "الحاسبة"}, "Tariflar": {"uz": "Tariflar", "en": "Pricing", "ru": "Тарифы", "tr": "Fiyatlar", "kk": "Тарифтер", "ky": "Тарифтер", "tk": "Tarifler", "az": "Tariflər", "tg": "Тарифҳо", "ar": "الأسعار"}, "Shaxsiy Panel": {"uz": "Shaxsiy Panel", "en": "Personal Panel", "ru": "Личная панель", "tr": "Kişisel Panel", "kk": "Жеке панель", "ky": "Жеке панел", "tk": "Şahsy panel", "az": "Şəxsi panel", "tg": "Панели шахсӣ", "ar": "اللوحة الشخصية"}, "Yozilish": {"uz": "Yozilish", "en": "Sign up", "ru": "Запись", "tr": "Kayıt", "kk": "Жазылу", "ky": "Жазылуу", "tk": "Ýazylyş", "az": "Qeydiyyat", "tg": "Сабтнавис", "ar": "التسجيل"}, "Kirish": {"uz": "Kirish", "en": "Log in", "ru": "Войти", "tr": "Giriş", "kk": "Кіру", "ky": "Кирүү", "tk": "Girmek", "az": "Daxil ol", "tg": "Ворид шудан", "ar": "تسجيل الدخول"}, "Hisobga Kirish": {"uz": "Hisobga Kirish", "en": "Log in to your account", "ru": "Вход в аккаунт", "tr": "Hesaba giriş", "kk": "Аккаунтқа кіру", "ky": "Аккаунтка кирүү", "tk": "Hasaba girmek", "az": "Hesaba daxil olun", "tg": "Ба ҳисоб ворид шавед", "ar": "تسجيل الدخول إلى حسابك"}, "Yangiliklar": {"uz": "Yangiliklar", "en": "News", "ru": "Новости", "tr": "Haberler", "kk": "Жаңалықтар", "ky": "Жаңылыктар", "tk": "Habarlar", "az": "Xəbərlər", "tg": "Хабарҳо", "ar": "الأخبار"}, "Mashqqa Yozilish": {"uz": "Mashqqa Yozilish", "en": "Book a Class", "ru": "Запись на занятие", "tr": "Ders Rezervasyonu", "kk": "Сабаққа жазылу", "ky": "Сабакка жазылуу", "tk": "Derse ýazylmak", "az": "Dərsə yazılın", "tg": "Сабақро сабт кунед", "ar": "احجز حصة"}, "Hisoblash": {"uz": "Hisoblash", "en": "Calculate", "ru": "Рассчитать", "tr": "Hesapla", "kk": "Есептеу", "ky": "Эсептөө", "tk": "Hasapla", "az": "Hesabla", "tg": "Ҳисоб кардан", "ar": "احسب"}, "Qayta": {"uz": "Qayta", "en": "Reset", "ru": "Сбросить", "tr": "Sıfırla", "kk": "Қайта қою", "ky": "Кайра коюу", "tk": "Täzeden", "az": "Sıfırla", "tg": "Аз нав", "ar": "إعادة"}, "Boshlash": {"uz": "Boshlash", "en": "Start", "ru": "Старт", "tr": "Başlat", "kk": "Бастау", "ky": "Баштоо", "tk": "Başla", "az": "Başla", "tg": "Оғоз", "ar": "ابدأ"}, "TAYYOR": {"uz": "TAYYOR", "en": "READY", "ru": "ГОТОВО", "tr": "HAZIR", "kk": "ДАЙЫН", "ky": "ДАЯР", "tk": "TAÝYN", "az": "HAZIRDIR", "tg": "ТАЙЁР", "ar": "جاهز"}, "Ismingiz": {"uz": "Ismingiz", "en": "Your name", "ru": "Ваше имя", "tr": "Adınız", "kk": "Атыңыз", "ky": "Атыңыз", "tk": "Adyňyz", "az": "Adınız", "tg": "Номи шумо", "ar": "اسمك"}, "Parol": {"uz": "Parol", "en": "Password", "ru": "Пароль", "tr": "Şifre", "kk": "Құпия сөз", "ky": "Сыр сөз", "tk": "Parol", "az": "Parol", "tg": "Рамз", "ar": "كلمة المرور"}, "Vazn (kg)": {"uz": "Vazn (kg)", "en": "Weight (kg)", "ru": "Вес (кг)", "tr": "Kilo (kg)", "kk": "Салмақ (кг)", "ky": "Салмак (кг)", "tk": "Agram (kg)", "az": "Çəki (kg)", "tg": "Вазн (кг)", "ar": "الوزن (كغ)"}, "Bo'y (sm)": {"uz": "Bo'y (sm)", "en": "Height (cm)", "ru": "Рост (см)", "tr": "Boy (cm)", "kk": "Бойы (см)", "ky": "Бою (см)", "tk": "Boý (sm)", "az": "Boy (sm)", "tg": "Қад (см)", "ar": "الطول (سم)"}, "Yosh (masalan, 25)": {"uz": "Yosh (masalan, 25)", "en": "Age (e.g. 25)", "ru": "Возраст (например, 25)", "tr": "Yaş (ör. 25)", "kk": "Жасы (мысалы, 25)", "ky": "Жашы (мисалы, 25)", "tk": "Ýaş (mysal, 25)", "az": "Yaş (məs., 25)", "tg": "Синну сол (мисол, 25)", "ar": "العمر (مثلا 25)"}, "Erkak": {"uz": "Erkak", "en": "Male", "ru": "Мужчина", "tr": "Erkek", "kk": "Ер адам", "ky": "Эркек", "tk": "Erkek", "az": "Kişi", "tg": "Мард", "ar": "ذكر"}, "Ayol": {"uz": "Ayol", "en": "Female", "ru": "Женщина", "tr": "Kadın", "kk": "Әйел", "ky": "Аял", "tk": "Aýal", "az": "Qadın", "tg": "Зан", "ar": "أنثى"}, "Standart": {"uz": "Standart", "en": "Standard", "ru": "Стандарт", "tr": "Standart", "kk": "Стандарт", "ky": "Стандарт", "tk": "Standart", "az": "Standart", "tg": "Стандартӣ", "ar": "قياسي"}, "Pro 🌟": {"uz": "Pro 🌟", "en": "Pro 🌟", "ru": "Про 🌟", "tr": "Pro 🌟", "kk": "Про 🌟", "ky": "Про 🌟", "tk": "Pro 🌟", "az": "Pro 🌟", "tg": "Про 🌟", "ar": "برو 🌟"}, "VIP": {"uz": "VIP", "en": "VIP", "ru": "VIP", "tr": "VIP", "kk": "VIP", "ky": "VIP", "tk": "VIP", "az": "VIP", "tg": "VIP", "ar": "VIP"}, "Natijalar": {"uz": "Natijalar", "en": "Results", "ru": "Результаты", "tr": "Sonuçlar", "kk": "Нәтижелер", "ky": "Натыйжалар", "tk": "Netijeler", "az": "Nəticələr", "tg": "Натиҷаҳо", "ar": "النتائج"}, "Mijozlar Fikri": {"uz": "Mijozlar Fikri", "en": "Client Reviews", "ru": "Отзывы клиентов", "tr": "Müşteri Yorumları", "kk": "Клиенттер пікірі", "ky": "Кардарлардын пикирлери", "tk": "Müşderi pikirleri", "az": "Müştəri rəyləri", "tg": "Фикрҳои муштариён", "ar": "آراء العملاء"}, "Ko'p So'raladigan Savollar": {"uz": "Ko'p So'raladigan Savollar", "en": "Frequently Asked Questions", "ru": "Частые вопросы", "tr": "Sıkça Sorulan Sorular", "kk": "Жиі қойылатын сұрақтар", "ky": "Көп берилүүчү суроолор", "tk": "Köp berilýän soraglar", "az": "Tez-tez verilən suallar", "tg": "Саволҳои зуд-зуд додашаванда", "ar": "الأسئلة الشائعة"}, "Kun": {"uz": "Kun", "en": "Day", "ru": "День", "tr": "Gün", "kk": "Күн", "ky": "Күн", "tk": "Gün", "az": "Gün", "tg": "Рӯз", "ar": "اليوم"}, "Vaqt": {"uz": "Vaqt", "en": "Time", "ru": "Время", "tr": "Saat", "kk": "Уақыт", "ky": "Убакыт", "tk": "Wagt", "az": "Vaxt", "tg": "Вақт", "ar": "الوقت"}, "Trener": {"uz": "Trener", "en": "Trainer", "ru": "Тренер", "tr": "Antrenör", "kk": "Жаттықтырушы", "ky": "Машыктыруучу", "tk": "Türgenleşdiriji", "az": "Məşqçi", "tg": "Мураббӣ", "ar": "المدرب"}, "Mashg'ulot": {"uz": "Mashg'ulot", "en": "Class", "ru": "Занятие", "tr": "Ders", "kk": "Сабақ", "ky": "Сабак", "tk": "Sapak", "az": "Məşğələ", "tg": "Машғулот", "ar": "حصة"}, "Dushanba": {"uz": "Dushanba", "en": "Monday", "ru": "Понедельник", "tr": "Pazartesi", "kk": "Дүйсенбі", "ky": "Дүйшөмбү", "tk": "Duşenbe", "az": "Bazar ertəsi", "tg": "Душанбе", "ar": "الاثنين"}, "Seshanba": {"uz": "Seshanba", "en": "Tuesday", "ru": "Вторник", "tr": "Salı", "kk": "Сейсенбі", "ky": "Шейшемби", "tk": "Sişenbe", "az": "Çərşənbə axşamı", "tg": "Сешанбе", "ar": "الثلاثاء"}, "Chorshanba": {"uz": "Chorshanba", "en": "Wednesday", "ru": "Среда", "tr": "Çarşamba", "kk": "Сәрсенбі", "ky": "Шаршемби", "tk": "Çarşenbe", "az": "Çərşənbə", "tg": "Чоршанбе", "ar": "الأربعاء"}, "Payshanba": {"uz": "Payshanba", "en": "Thursday", "ru": "Четверг", "tr": "Perşembe", "kk": "Бейсенбі", "ky": "Бейшемби", "tk": "Penşenbe", "az": "Cümə axşamı", "tg": "Панҷшанбе", "ar": "الخميس"}, "Juma": {"uz": "Juma", "en": "Friday", "ru": "Пятница", "tr": "Cuma", "kk": "Жұма", "ky": "Жума", "tk": "Anna", "az": "Cümə", "tg": "Ҷумъа", "ar": "الجمعة"}, "Shanba": {"uz": "Shanba", "en": "Saturday", "ru": "Суббота", "tr": "Cumartesi", "kk": "Сенбі", "ky": "Ишемби", "tk": "Şenbe", "az": "Şənbə", "tg": "Шанбе", "ar": "السبت"}, "Yakshanba": {"uz": "Yakshanba", "en": "Sunday", "ru": "Воскресенье", "tr": "Pazar", "kk": "Жексенбі", "ky": "Жекшемби", "tk": "Ýekşenbe", "az": "Bazar", "tg": "Якшанбе", "ar": "الأحد"}, "Sun'iy yordamchim": {"uz": "Sun'iy yordamchim", "en": "AI Assistant", "ru": "ИИ-помощник", "tr": "Yapay Zeka Asistanı", "kk": "ЖИ көмекшісі", "ky": "ЖИ жардамчысы", "tk": "AI kömekçi", "az": "Süni intellekt köməkçisi", "tg": "Ёвари сунъии ақлӣ", "ar": "المساعد الذكي"}, "Davlat tanlang va savol bering": {"uz": "Davlat tanlang va savol bering", "en": "Pick a country and ask a question", "ru": "Выберите страну и задайте вопрос", "tr": "Bir ülke seçin ve soru sorun", "kk": "Елді таңдап, сұрақ қойыңыз", "ky": "Өлкөнү тандап, суроо бериңиз", "tk": "Ýurt saýlaň we soraň", "az": "Ölkə seçin və sual verin", "tg": "Кишварро интихоб кунед ва савол диҳед", "ar": "اختر دولة واطرح سؤالاً"}, "Bugun Boshlaylik!": {"uz": "Bugun Boshlaylik!", "en": "Let's start today!", "ru": "Начните сегодня!", "tr": "Bugün başlayalım!", "kk": "Бүгін бастайық!", "ky": "Бүгүн баштайлы!", "tk": "Şu gün başlalyň!", "az": "Bu gün başlayaq!", "tg": "Имрӯз оғоз кунем!", "ar": "ابدأ اليوم!"}, "Savolingizni yozing...": {"uz": "Savolingizni yozing...", "en": "Type your question...", "ru": "Напишите вопрос...", "tr": "Sorunuzu yazın...", "kk": "Сұрағыңызды жазыңыз...", "ky": "Суроонузду жазыңыз...", "tk": "Soragyňyzy ýazyň...", "az": "Sualınızı yazın...", "tg": "Саволи худро нависед...", "ar": "اكتب سؤالك..."}, "Mamnun mijozlar": {"uz": "Mamnun mijozlar", "en": "Happy clients", "ru": "Довольных клиентов", "tr": "Mutlu müşteri", "kk": "Риза клиенттер", "ky": "Ыраазы кардарлар", "tk": "Razy müşderiler", "az": "Məmnun müştərilər", "tg": "Муштариёни розӣ", "ar": "عملاء سعداء"}, "Professional trener": {"uz": "Professional trener", "en": "Professional coaches", "ru": "Профессиональных тренеров", "tr": "Profesyonel antrenör", "kk": "Кәсіби жаттықтырушы", "ky": "Профессионал машыктыруучу", "tk": "Professional türgenleşdiriji", "az": "Peşəkar məşqçi", "tg": "Мураббии касбӣ", "ar": "مدرب محترف"}, "Muvaffaqiyat darajasi": {"uz": "Muvaffaqiyat darajasi", "en": "Success rate", "ru": "Уровень успеха", "tr": "Başarı oranı", "kk": "Табыс деңгейі", "ky": "Ийгилик деңгээли", "tk": "Üstünlik derejesi", "az": "Uğur səviyyəsi", "tg": "Сатҳи муваффақият", "ar": "نسبة النجاح"}, "Ish vaqti": {"uz": "Ish vaqti", "en": "Working hours", "ru": "Режим работы", "tr": "Çalışma saatleri", "kk": "Жұмыс уақыты", "ky": "Иш убактысы", "tk": "Iş wagty", "az": "İş saatları", "tg": "Соати корӣ", "ar": "ساعات العمل"}, "Coaches for You": {"uz": "Siz uchun murabbiylar", "en": "Coaches for You", "ru": "Тренеры для вас", "tr": "Sizin için antrenörler", "kk": "Сізге арналған жаттықтырушылар", "ky": "Сиз үчүн машыктыруучулар", "tk": "Siz üçin türgenleşdirijiler", "az": "Sizin üçün məşqçilər", "tg": "Мураббиён барои шумо", "ar": "مدربون لأجلك"}, "Haftalik Jadval": {"uz": "Haftalik Jadval", "en": "Weekly Schedule", "ru": "Недельное расписание", "tr": "Haftalık Program", "kk": "Апталық кесте", "ky": "Апталык жадыбал", "tk": "Hepdelik tertip", "az": "Həftəlik cədvəl", "tg": "Ҷадвали ҳафтаина", "ar": "الجدول الأسبوعي"}, "Mashq Videolari": {"uz": "Mashq Videolari", "en": "Workout Videos", "ru": "Видео тренировок", "tr": "Antrenman Videoları", "kk": "Жаттығу бейнелері", "ky": "Машыгуу видеолору", "tk": "Türgenleşme wideolary", "az": "Məşq videoları", "tg": "Видеоҳои машқ", "ar": "فيديوهات التمرين"}, "Kaloriya Kalkulyatori": {"uz": "Kaloriya Kalkulyatori", "en": "Calorie Calculator", "ru": "Калькулятор калорий", "tr": "Kalori Hesaplayıcı", "kk": "Калория калькуляторы", "ky": "Калория эсептегичи", "tk": "Kalori hasaplaýjy", "az": "Kalori kalkulyatoru", "tg": "Ҳисобкунаки калория", "ar": "حاسبة السعرات"}};
+const SUPPORTED = ['uz','en','ru','tr','kk','ky','tk','az','tg','ar'];
+const ORIGINALS = new Map();
+function applyLang(){
+  let lang = currentLang();
+  if(!SUPPORTED.includes(lang)) lang = 'en';
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang==='ar' ? 'rtl' : 'ltr';
+  const keys = Object.keys(I18N).sort((a,b)=>b.length-a.length);
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+    acceptNode: n => (n.parentNode && !/SCRIPT|STYLE|TEXTAREA/.test(n.parentNode.nodeName)) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT
+  });
+  const nodes=[]; while(walker.nextNode()) nodes.push(walker.currentNode);
+  nodes.forEach(n=>{
+    if(!ORIGINALS.has(n)) ORIGINALS.set(n, n.nodeValue);
+    const orig = ORIGINALS.get(n);
+    let t = orig;
+    keys.forEach(k=>{ const tr=I18N[k][lang]; if(tr && t.includes(k)) t=t.split(k).join(tr); });
+    if(n.nodeValue!==t) n.nodeValue=t;
+  });
+  document.querySelectorAll('input[placeholder]').forEach(el=>{
+    if(!el.dataset.origPh) el.dataset.origPh = el.placeholder;
+    let p = el.dataset.origPh;
+    keys.forEach(k=>{ const tr=I18N[k][lang]; if(tr && p.includes(k)) p=p.split(k).join(tr); });
+    el.placeholder = p;
+  });
+}
+
+// ---------- SCROLL ----------
+const obs = new IntersectionObserver(es=>es.forEach(e=>{
+  if(e.isIntersecting) e.target.classList.add('show');
+}), {threshold:.15});
+document.querySelectorAll('.reveal').forEach(el=>obs.observe(el));
+</script>
+<script>
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js'); }
+
+// Boshlang'ich til (I18N e'lon qilingandan keyin)
+applyLang();
+</script>
+</body>
+</html>
